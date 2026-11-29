@@ -89,6 +89,6 @@ export function removeRosterRider(
   current: RosterDoc | null,
 ): void {
   check(seriesId, weekday, riderId);
-  if (!current?.riderIds.includes(riderId)) return;
+  if (!current?.riderIds?.includes(riderId)) return;
   tx.update(rosterRef(db, seriesId, weekday), { [ROSTER_FIELDS.riderIds]: FieldValue.arrayRemove(riderId) });
 }
