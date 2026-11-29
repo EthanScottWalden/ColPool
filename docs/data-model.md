@@ -185,7 +185,7 @@ Ids are deterministic so a repeated event fails with ALREADY_EXISTS instead of d
 Rules: the recipient (a consented student) may get and list; update may change only `read`, only to `true`; create and delete are denied; no collection-group rule.
 
 ### 2.10 `series/{seriesId}` (contract #20, [ADR 0006](adr/0006-series-draft-seat-layout.md))
-`seriesId` equals the draft id, so posting twice cannot create two series. Written by functions only; any consented student may get or list. Layout confirmed final by the owner 2026-11-26 (ADR 0006): `seriesDrafts` auto id, `series.id == draftId`, abandoned drafts stay `reviewed`. Later work only adds optional fields (`cancelledAt`, `endedAt`). Planned, contract Issue #166 (before #40): weekday rosters at `series/{seriesId}/rosters/{weekday}` = `{hostId, riderIds: string[]}` (uids only, at most 6), created lazily on the first accept inside the seat transaction, readable by the consented host or a listed rider while the series is active. No code or Rules yet.
+`seriesId` equals the draft id, so posting twice cannot create two series. Written by functions only; any consented student may get or list. Layout confirmed final by the owner 2026-11-26 (ADR 0006): `seriesDrafts` auto id, `series.id == draftId`, abandoned drafts stay `reviewed`. Lifecycle fields `cancelledAt` and `endedAt` added by #26 ([ADR 0012](adr/0012-request-lifecycle-timestamps.md)). Planned, contract Issue #166 (before #40): weekday rosters at `series/{seriesId}/rosters/{weekday}` = `{hostId, riderIds: string[]}` (uids only, at most 6), created lazily on the first accept inside the seat transaction, readable by the consented host or a listed rider while the series is active. No code or Rules yet.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -203,13 +203,15 @@ Rules: the recipient (a consented student) may get and list; update may change o
 | `lastDepartureAt` | map weekday to timestamp | Last departure from the pickup spot on or before `endDate`, computed at posting. Key absent if no date in range. |
 | `inputHash` | string | SHA-256 of the reviewed input (matches the draft). |
 | `postedAt` | timestamp | Server time. |
+| `cancelledAt` | timestamp, optional | Server time of the cancel (#26). Set in the same transaction as `status: "cancelled"`. |
+| `endedAt` | timestamp, optional | Server time the end job ran (#26), only while `status` is `active` (a second run changes nothing). Not the counting cutoff: that is `endDate` (Pacific). |
 
 `Leg` = `{departTime: "HH:mm", campusPointId, stops: [{address: {text, placeId, lat, lng}, minutes}], route: RouteResult}`. Stop `minutes` is 0 to 120 (RC-30), at most 10 stops per direction (owner decision 2026-11-23, #143).
 `RouteResult` = `{legs: [{meters, durationSec}], totalMeters, totalDurationSec, times: [{arriveMin?, departMin?}]}`; times are minutes after local midnight and may exceed 1439.
 
 Created by the post-series function in one transaction with the draft update, the host's `schedules` entries and `profileAccess.activeHostedSeries` ([ADR 0009](adr/0009-post-series.md)).
 
-After posting only `SERIES_MUTABLE_FIELDS` (`openSeats`, `openWeekdays`, `status`) change, and only from functions. #26 adds `cancelledAt` and `endedAt`. Routes never change (RC-12).
+After posting only `SERIES_MUTABLE_FIELDS` (`openSeats`, `openWeekdays`, `status`, `cancelledAt`, `endedAt`) change, and only from functions; `cancelledAt` and `endedAt` are also mutable (#26). Routes never change (RC-12).
 
 Constants (code: `SERIES_LIMITS`; a test checks this table against the code):
 
@@ -254,7 +256,7 @@ Route preview (#28, [ADR 0008](adr/0008-route-preview.md)) writes it in one Fire
 - `legs[].durationSec` is the Routes value as returned (may be fractional); totals are plain sums.
 
 ### 2.12 `requests/{seriesId}_{riderUid}` (#35, [ADR 0010](adr/0010-requests.md))
-Backend written by `sendRequest`; the rider and the series' host may `get` and `list` (queries must filter on `riderId` or `hostId`). No client write. Never deleted. The id is the one-request-per-rider-and-series guarantee (RC-15). Layout, id, `status` and `createdAt` confirmed final by the owner 2026-11-26 (ADR 0010). Later work (#26) only adds optional fields: a per-weekday status enum and timestamps; no derived query fields (filter `days` in memory).
+Backend written by `sendRequest`; the rider and the series' host may `get` and `list` (queries must filter on `riderId` or `hostId`). No client write. Never deleted. The id is the one-request-per-rider-and-series guarantee (RC-15). Layout, id, `status` and `createdAt` confirmed final by the owner 2026-11-26 (ADR 0010). Lifecycle statuses and timestamps added by #26 ([ADR 0012](adr/0012-request-lifecycle-timestamps.md)); no derived query fields (filter `days` in memory).
 
 | Field | Type | Notes |
 |---|---|---|
@@ -262,8 +264,28 @@ Backend written by `sendRequest`; the rider and the series' host may `get` and `
 | `riderId` | string | |
 | `hostId` | string | Copied from the series so rules need no second read. |
 | `weekdays` | `Weekday[]` | Monday-first, the weekdays asked for. |
-| `days` | map weekday to `{status}` | `status` is `"pending"` at creation. Not indexed. |
+| `days` | map weekday to `RequestDayState` | `status` is `"pending"` at creation. Not indexed. See below. |
 | `createdAt` | timestamp | Server time. |
+
+**Per weekday (`RequestDayState`, #26, owner decisions 2026-11-29).** All timestamps are server timestamps, optional, set once by the transaction that makes the transition. The requested time is `createdAt` (every weekday is sent in one call); there is no per-day `requestedAt`.
+
+| Field | Type | Set when |
+|---|---|---|
+| `status` | `pending` \| `accepted` \| `declined` \| `withdrawn` \| `left` \| `removed` | `accepted` always means currently riding. |
+| `acceptedAt` | timestamp | pending to accepted |
+| `declinedAt` | timestamp | pending to declined |
+| `declineReason` | `host` \| `full` \| `conflict` \| `series-cancelled` \| `series-ended` | with `declinedAt`. `host` = manual; `full` (RC-15), `conflict` (RC-32) = automatic; the last two = the series closed. |
+| `withdrawnAt` | timestamp | pending to withdrawn (rider) |
+| `leftAt` | timestamp | accepted to left (rider) |
+| `removedAt` | timestamp | accepted to removed (host) |
+
+Transitions (`DAY_TRANSITIONS`, `canTransition`): pending to accepted, declined or withdrawn; accepted to left or removed. `declined`, `withdrawn`, `left` and `removed` are terminal (RC-16: no re-request or rejoin). Statuses only move forward, so one timestamp per event is enough.
+
+**Cancel and end.** In the same transaction that sets `cancelledAt` / `endedAt`, each pending weekday becomes `declined` with `declinedAt` set and `declineReason` `series-cancelled` or `series-ended`. Accepted weekdays stay `accepted`; the series' `cancelledAt` and `endDate` bound them. `endedAt` is when the end job ran; the counting cutoff is `endDate` in Pacific time. The end job sets `endedAt` only while `status` is `active`, so running it twice is safe.
+
+**Counting a trip (RC-23, DD-14; code is the Phase 5 module, TMP-41).** A rider's trip on weekday w with scheduled departure D counts when all hold: `acceptedAt` is strictly before D; no `leftAt` or `removedAt` at or before D; no `series.cancelledAt` at or before D; D is on or before `endDate` (Pacific). A host trip counts if at least one rider trip counts.
+
+Wording for UI: raw values are never shown (POLICY §11); see [ADR 0012](adr/0012-request-lifecycle-timestamps.md).
 
 No names or other personal data are stored. Sending also writes `schedules/{rider}.entries` (role `rider`, state `pending`, one per weekday), `profileAccess` for RC-01 cases 2 and 3 (`req:<seriesId>`), and one `request_new` notification for the host, in one transaction. Seats are not changed until the host accepts (#40).
 
