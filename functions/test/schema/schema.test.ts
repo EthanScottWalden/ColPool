@@ -10,6 +10,12 @@ import {
   PROFILE_LIMITS,
   SERIES_LIMITS,
   SERIES_MUTABLE_FIELDS,
+  REQUEST_DAY_STATUSES,
+  DECLINE_REASONS,
+  DAY_TRANSITIONS,
+  canTransition,
+  type RequestDayStatus,
+  type RequestDayState,
   canonicalJson,
   hashSeriesInput,
   TRAIT_OPTIONS,
@@ -112,7 +118,7 @@ describe("series contract (#20)", () => {
   });
 
   it("only seats and status are mutable after posting", () => {
-    assert.deepEqual([...SERIES_MUTABLE_FIELDS], ["openSeats", "openWeekdays", "status"]);
+    assert.deepEqual([...SERIES_MUTABLE_FIELDS], ["openSeats", "openWeekdays", "status", "cancelledAt", "endedAt"]);
   });
 
   it("the canonical hash is stable under key reordering", () => {
@@ -138,5 +144,32 @@ describe("series contract (#20)", () => {
   it("non-plain objects are rejected instead of hashing as {}", () => {
     assert.throws(() => hashSeriesInput({ a: new Date(0) }));
     assert.throws(() => hashSeriesInput({ a: new Map() }));
+  });
+});
+
+describe("request lifecycle contract (#26)", () => {
+  it("has the exact status and decline reason values", () => {
+    assert.deepEqual([...REQUEST_DAY_STATUSES], ["pending", "accepted", "declined", "withdrawn", "left", "removed"]);
+    assert.deepEqual([...DECLINE_REASONS], ["host", "full", "conflict", "series-cancelled", "series-ended"]);
+  });
+
+  it("allows exactly the documented transitions and no others", () => {
+    const allowed = new Set(["pending>accepted", "pending>declined", "pending>withdrawn", "accepted>left", "accepted>removed"]);
+    for (const from of REQUEST_DAY_STATUSES) {
+      for (const to of REQUEST_DAY_STATUSES) {
+        assert.equal(canTransition(from, to), allowed.has(`${from}>${to}`), `${from} -> ${to}`);
+      }
+    }
+  });
+
+  it("terminal statuses have no exits", () => {
+    for (const s of ["declined", "withdrawn", "left", "removed"] as RequestDayStatus[]) {
+      assert.deepEqual(DAY_TRANSITIONS[s], []);
+    }
+  });
+
+  it("the pending shape written by sendRequest still type-checks", () => {
+    const day: RequestDayState = { status: "pending" };
+    assert.deepEqual(day, { status: "pending" });
   });
 });

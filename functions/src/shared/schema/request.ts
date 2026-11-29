@@ -1,14 +1,55 @@
 import type { TimestampLike } from "./types.ts";
 import type { Weekday } from "./weekday.ts";
 
-// Request records (#35, docs/data-model.md §2.12, ADR 0010). PROVISIONAL: the per-weekday
-// status values and the timestamp fields are settled by #26 (request lifecycle); #35 only
-// ever writes `pending`. No names or other personal data are stored here.
+// Request records (#35, docs/data-model.md §2.12, ADR 0010; lifecycle timestamps #26, ADR 0012).
+// `status` and `createdAt` are final; #26 only adds values and optional fields. Every
+// timestamp is a server timestamp. No names or other personal data are stored here.
 
-export type RequestDayStatus = "pending";
+/** Per-weekday request status (owner decision 2026-11-29). `accepted` means currently riding. */
+export const REQUEST_DAY_STATUSES = [
+  "pending",
+  "accepted",
+  "declined",
+  "withdrawn",
+  "left",
+  "removed",
+] as const;
+export type RequestDayStatus = (typeof REQUEST_DAY_STATUSES)[number];
 
+/**
+ * Why a weekday was declined. `host` = manual decline; `full` (RC-15) and `conflict` (RC-32)
+ * = automatic; `series-cancelled` / `series-ended` = pending weekdays closed by the series.
+ */
+export const DECLINE_REASONS = ["host", "full", "conflict", "series-cancelled", "series-ended"] as const;
+export type DeclineReason = (typeof DECLINE_REASONS)[number];
+
+/**
+ * One weekday of a request. The requested time is the request's `createdAt` (all weekdays are
+ * sent in one call), so there is no per-day `requestedAt`. Each timestamp is set once, by the
+ * transaction that makes the transition.
+ */
 export interface RequestDayState {
   status: RequestDayStatus;
+  acceptedAt?: TimestampLike;
+  declinedAt?: TimestampLike;
+  declineReason?: DeclineReason;
+  withdrawnAt?: TimestampLike;
+  leftAt?: TimestampLike;
+  removedAt?: TimestampLike;
+}
+
+/** Allowed moves. Statuses only move forward; declined, withdrawn, left, removed are terminal (RC-16). */
+export const DAY_TRANSITIONS: Readonly<Record<RequestDayStatus, readonly RequestDayStatus[]>> = {
+  pending: ["accepted", "declined", "withdrawn"],
+  accepted: ["left", "removed"],
+  declined: [],
+  withdrawn: [],
+  left: [],
+  removed: [],
+};
+
+export function canTransition(from: RequestDayStatus, to: RequestDayStatus): boolean {
+  return DAY_TRANSITIONS[from].includes(to);
 }
 
 /** `requests/{seriesId}_{riderUid}`. Backend written; its rider and the series' host may read. */
