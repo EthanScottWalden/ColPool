@@ -16,4 +16,4 @@
 ## Not decided here
 - The `co:<seriesId>:<weekday>` profile-access reasons ([ADR 0002](0002-firestore-layout.md) §3) must change in the same transaction as the roster. Maintaining them is #44. The writer does not touch `profileAccess`.
 - No lifecycle function calls the writer yet (#40 to #42).
-- Request statuses and `series.cancelledAt` / `endedAt` are #26.
+- Request statuses and `series.cancelledAt` / `endedAt` are #26 ([ADR 0012](0012-request-lifecycle-timestamps.md)).
