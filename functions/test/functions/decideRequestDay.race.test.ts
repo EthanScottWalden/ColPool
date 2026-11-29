@@ -2,7 +2,7 @@
 // the outcome counts and the seat invariants after every run.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { applySeatPlan, loadSeatContext, planRelease, SeatRefusal } from "../../src/shared/seats/index.ts";
+import { applySeatPlan, loadSeatContext, planLeave, planRemove, SeatRefusal } from "../../src/shared/seats/index.ts";
 import { requestId } from "../../src/shared/schema/request.ts";
 import {
   assertSeatInvariants, db, decideWith, NOW, postedSeries, req, seedAccepted, send, snap, student, type Auth,
@@ -78,10 +78,10 @@ describe("decideRequestDay races", () => {
       await send(req(joiner, { seriesId: id, weekdays: ["mon"] }));
       await seedAccepted(id, host.uid, leaver.uid, "mon");
       await db.doc(`series/${id}`).update({ "openSeats.mon": 0, openWeekdays: [] });
-      // Release is the minimal planRelease run in a transaction (the real leave is #42).
+      // The real leave planner, run in a transaction.
       const release = db.runTransaction(async (tx) => {
-        const ctx = await loadSeatContext(tx, db, { kind: "release", requestId: rid(id, leaver.uid), weekday: "mon", now: NOW });
-        applySeatPlan(tx, db, planRelease(ctx));
+        const ctx = await loadSeatContext(tx, db, { kind: "exit", weekdays: ["mon"], requestId: rid(id, leaver.uid), weekday: "mon", now: NOW });
+        applySeatPlan(tx, db, planLeave(ctx));
       });
       const rs = await race(accept(host, id, joiner), release);
       // The release always succeeds. The accept succeeds only when it runs after the release.
@@ -93,15 +93,15 @@ describe("decideRequestDay races", () => {
     }
   });
 
-  it("release is refused when the day is not accepted", async () => {
+  it("remove is refused when the day is not accepted", async () => {
     const host = await student();
     const rider = await student();
     const id = await postedSeries(host.uid);
     await send(req(rider, { seriesId: id, weekdays: ["mon"] }));
     await assert.rejects(
       db.runTransaction(async (tx) => {
-        const ctx = await loadSeatContext(tx, db, { kind: "release", requestId: rid(id, rider.uid), weekday: "mon", now: NOW });
-        applySeatPlan(tx, db, planRelease(ctx));
+        const ctx = await loadSeatContext(tx, db, { kind: "exit", weekdays: ["mon"], requestId: rid(id, rider.uid), weekday: "mon", now: NOW });
+        applySeatPlan(tx, db, planRemove(ctx));
       }),
       SeatRefusal,
     );

@@ -12,7 +12,7 @@ import { conflictingWeekdays, type WeekdaySpan } from "../validation/conflicts.t
 import { symmetricDeltas, type AccessDelta } from "../access/index.ts";
 import type { NotificationEvent } from "../notifications/types.ts";
 
-export type SeatKind = "accept" | "decline" | "release";
+export type SeatKind = "accept" | "decline" | "exit";
 
 /** A refusal the caller maps to an error. `reason` strings are PROVISIONAL (ADR 0013). */
 export type SeatRefusalReason = "not-found" | "full" | "no-trips-left" | "conflict" | "day-not-accepted";
@@ -70,8 +70,14 @@ export interface SeatContext {
   schedule: Record<string, ScheduleEntry>;
   /** The host's profile, for notification text. */
   hostProfile: ProfileDoc;
-  /** This weekday's roster as read in the same transaction (accept and release). */
+  /** This weekday's roster as read in the same transaction (accept only). */
   roster: RosterDoc | null;
+  /** Exit (remove, leave, withdraw): the weekdays to end, resolved after the request read. Empty otherwise. */
+  exitDays: Weekday[];
+  /** Exit: the roster of each accepted exit weekday, read in the same transaction. */
+  rosters: Partial<Record<Weekday, RosterDoc | null>>;
+  /** Exit: the rider's profile, for the host's notification text. Null when not loaded. */
+  riderProfile: ProfileDoc | null;
   /** Other pending requests on this weekday; read only when an accept takes the last seat. */
   fullCandidates: SeatRequestRef[];
   /** The rider's pending weekdays in other series that conflict; read only on accept. */
@@ -81,19 +87,19 @@ export interface SeatContext {
 export interface RequestDayPatch {
   requestId: string;
   weekday: Weekday;
-  /** The applier adds the server timestamp that matches (acceptedAt, declinedAt, leftAt). */
-  status: "accepted" | "declined" | "left";
+  /** The applier adds the server timestamp that matches (acceptedAt, declinedAt, withdrawnAt, leftAt, removedAt). */
+  status: "accepted" | "declined" | "withdrawn" | "left" | "removed";
   declineReason?: DeclineReason;
 }
 
 export interface SeatPlan {
-  /** New seat count and open weekdays for one weekday of the series. */
-  series: { seriesId: string; weekday: Weekday; openSeats: number; openWeekdays: Weekday[] } | null;
+  /** New seat counts for the weekdays that changed, and the recomputed open weekdays. */
+  series: { seriesId: string; openSeats: Partial<Record<Weekday, number>>; openWeekdays: Weekday[] } | null;
   requestDays: RequestDayPatch[];
   schedule: { uid: string; set: Record<string, ScheduleEntry>; remove: string[] }[];
   roster: { op: "add" | "remove"; seriesId: string; weekday: Weekday; hostId: string; riderId: string; current: RosterDoc | null }[];
   access: AccessDelta[];
-  /** Always to the rider whose day was decided, never to the host (US-15). */
+  /** Accept, decline and remove go to the rider; leave and withdraw go to the host (US-15). */
   notifications: { recipientUid: string; event: NotificationEvent }[];
 }
 
@@ -160,8 +166,8 @@ function display(host: ProfileDoc, series: SeriesDoc) {
   return { hostName: { firstName: host.firstName, lastName: host.lastName }, pickupSpotName: series.pickupSpot.text };
 }
 
-function openWeekdaysAfter(series: SeriesDoc, weekday: Weekday, seats: number): Weekday[] {
-  return series.weekdays.filter((w) => (w === weekday ? seats : (series.openSeats?.[w] ?? 0)) > 0);
+function openWeekdaysAfter(series: SeriesDoc, changed: Partial<Record<Weekday, number>>): Weekday[] {
+  return series.weekdays.filter((w) => (changed[w] ?? series.openSeats?.[w] ?? 0) > 0);
 }
 
 function lastDeparture(series: SeriesDoc, wd: Weekday): Date | null {
@@ -187,7 +193,7 @@ export function planAccept(ctx: SeatContext, now: Date): SeatPlan {
   const b = new Builder();
   const shown = display(ctx.hostProfile, series);
   const left = seats - 1;
-  b.plan.series = { seriesId, weekday: wd, openSeats: left, openWeekdays: openWeekdaysAfter(series, wd, left) };
+  b.plan.series = { seriesId, openSeats: { [wd]: left }, openWeekdays: openWeekdaysAfter(series, { [wd]: left }) };
 
   b.patch({ requestId: ctx.requestId, weekday: wd, status: "accepted" });
   const mine = b.scheduleFor(riderId);
@@ -242,20 +248,90 @@ export function planDecline(ctx: SeatContext): SeatPlan {
   return b.plan;
 }
 
+// ---------- exit planners (remove, leave, withdraw; ADR 0014) ----------
+
+type ExitTo = "removed" | "left" | "withdrawn";
+
 /**
- * A rider leaves an accepted weekday. Minimal: it exists in #40 so the accept-vs-leave race can be
- * tested. It frees the seat, marks the day `left` and removes the roster entry and schedule entry.
- * Notifications and the `co:` / `req:` access drops belong to #42 and #44. Throws `SeatRefusal`
- * `day-not-accepted` when the day is not accepted.
+ * Ends one weekday of the rider's request. Removed and left free the seat (the weekday reopens
+ * when it was full), delete the schedule entry and roster entry, and drop `co:<series>:<wd>` both
+ * ways with every other rider on that roster. Withdrawn only deletes the schedule entry.
+ * `req:` access is dropped once, by the caller, after every day is patched (`dropReqIfDone`).
  */
-export function planRelease(ctx: SeatContext): SeatPlan {
-  const { series, seriesId, weekday: wd, request } = ctx;
-  if (request.days[wd]?.status !== "accepted") throw new SeatRefusal("day-not-accepted");
+function exitDay(b: Builder, ctx: SeatContext, wd: Weekday, to: ExitTo, seats: Partial<Record<Weekday, number>>): void {
+  const { series, seriesId, request } = ctx;
+  const riderId = request.riderId;
+  b.patch({ requestId: ctx.requestId, weekday: wd, status: to });
+  b.scheduleFor(riderId).remove.push(scheduleEntryKey(seriesId, wd));
+  if (to === "withdrawn") return;
+  seats[wd] = (seats[wd] ?? series.openSeats?.[wd] ?? 0) + 1;
+  const roster = ctx.rosters[wd] ?? null;
+  b.plan.roster.push({ op: "remove", seriesId, weekday: wd, hostId: series.hostId, riderId, current: roster });
+  for (const other of roster?.riderIds ?? []) {
+    if (other !== riderId) b.plan.access.push(...symmetricDeltas(riderId, other, coReason(seriesId, wd), "drop"));
+  }
+}
+
+function finishExit(b: Builder, ctx: SeatContext, seats: Partial<Record<Weekday, number>>): void {
+  if (Object.keys(seats).length > 0) {
+    b.plan.series = { seriesId: ctx.seriesId, openSeats: seats, openWeekdays: openWeekdaysAfter(ctx.series, seats) };
+  }
+  b.dropReqIfDone({ requestId: ctx.requestId, request: ctx.request });
+}
+
+/** The host removes the rider from one accepted weekday. Throws `SeatRefusal` `day-not-accepted`. */
+export function planRemove(ctx: SeatContext): SeatPlan {
   const b = new Builder();
-  const seats = (series.openSeats?.[wd] ?? 0) + 1;
-  b.plan.series = { seriesId, weekday: wd, openSeats: seats, openWeekdays: openWeekdaysAfter(series, wd, seats) };
-  b.patch({ requestId: ctx.requestId, weekday: wd, status: "left" });
-  b.scheduleFor(request.riderId).remove.push(scheduleEntryKey(seriesId, wd));
-  b.plan.roster.push({ op: "remove", seriesId, weekday: wd, hostId: series.hostId, riderId: request.riderId, current: ctx.roster });
+  const seats: Partial<Record<Weekday, number>> = {};
+  for (const wd of ctx.exitDays) {
+    if (ctx.request.days[wd]?.status !== "accepted") throw new SeatRefusal("day-not-accepted");
+    exitDay(b, ctx, wd, "removed", seats);
+    b.plan.notifications.push({
+      recipientUid: ctx.request.riderId,
+      event: { type: "rider_removed", seriesId: ctx.seriesId, series: display(ctx.hostProfile, ctx.series), weekday: wd },
+    });
+  }
+  finishExit(b, ctx, seats);
+  return b.plan;
+}
+
+function dayField(days: Weekday[]): { weekday: Weekday } | { weekdays: Weekday[] } {
+  return days.length === 1 ? { weekday: days[0] as Weekday } : { weekdays: days };
+}
+
+/**
+ * The rider ends the weekdays in `ctx.exitDays`: an accepted day is left, a pending day is
+ * withdrawn. The host gets one `rider_left` and one `request_withdrawn` at most, each listing
+ * its days (owner decision 2026-11-29). Throws `SeatRefusal` `day-not-accepted` for any other status.
+ */
+export function planLeave(ctx: SeatContext): SeatPlan {
+  const rider = ctx.riderProfile;
+  if (!rider) throw new SeatDataError("rider profile");
+  const b = new Builder();
+  const seats: Partial<Record<Weekday, number>> = {};
+  const left: Weekday[] = [];
+  const withdrawn: Weekday[] = [];
+  for (const wd of ctx.exitDays) {
+    const status = ctx.request.days[wd]?.status;
+    if (status === "accepted") {
+      exitDay(b, ctx, wd, "left", seats);
+      left.push(wd);
+    } else if (status === "pending") {
+      exitDay(b, ctx, wd, "withdrawn", seats);
+      withdrawn.push(wd);
+    } else throw new SeatRefusal("day-not-accepted");
+  }
+  const base = {
+    seriesId: ctx.seriesId,
+    series: display(ctx.hostProfile, ctx.series),
+    riderUid: ctx.request.riderId,
+    rider: { firstName: rider.firstName, lastName: rider.lastName },
+  };
+  const host = ctx.series.hostId;
+  if (left.length > 0) b.plan.notifications.push({ recipientUid: host, event: { type: "rider_left", ...base, ...dayField(left) } });
+  if (withdrawn.length > 0) {
+    b.plan.notifications.push({ recipientUid: host, event: { type: "request_withdrawn", ...base, ...dayField(withdrawn) } });
+  }
+  finishExit(b, ctx, seats);
   return b.plan;
 }
