@@ -3,7 +3,7 @@
 > **Contract #13 (TMP-04).** Changes only through a separate, reviewed contract-change Issue.
 > Decisions and rejected alternatives: [ADR 0002](adr/0002-firestore-layout.md).
 > Code: `functions/src/shared/schema/` (names, types, limits, key builders, option seeds). The Android Kotlin models must mirror these names exactly.
-> Series, draft and request collections are in §2.10-2.12. Weekday rosters are planned (§2.10), contract Issue #166. Notifications are in §2.9 (#21).
+> Series, draft and request collections are in §2.10-2.12. Weekday rosters are in §2.10a (contract #166). Notifications are in §2.9 (#21).
 
 Conventions:
 - Document ids for per-student docs are the Auth uid.
@@ -185,7 +185,7 @@ Ids are deterministic so a repeated event fails with ALREADY_EXISTS instead of d
 Rules: the recipient (a consented student) may get and list; update may change only `read`, only to `true`; create and delete are denied; no collection-group rule.
 
 ### 2.10 `series/{seriesId}` (contract #20, [ADR 0006](adr/0006-series-draft-seat-layout.md))
-`seriesId` equals the draft id, so posting twice cannot create two series. Written by functions only; any consented student may get or list. Layout confirmed final by the owner 2026-11-26 (ADR 0006): `seriesDrafts` auto id, `series.id == draftId`, abandoned drafts stay `reviewed`. Later work only adds optional fields (`cancelledAt`, `endedAt`). Planned, contract Issue #166 (before #40): weekday rosters at `series/{seriesId}/rosters/{weekday}` = `{hostId, riderIds: string[]}` (uids only, at most 6), created lazily on the first accept inside the seat transaction, readable by the consented host or a listed rider while the series is active. No code or Rules yet.
+`seriesId` equals the draft id, so posting twice cannot create two series. Written by functions only; any consented student may get or list. Layout confirmed final by the owner 2026-11-26 (ADR 0006): `seriesDrafts` auto id, `series.id == draftId`, abandoned drafts stay `reviewed`. Later work only adds optional fields (`cancelledAt`, `endedAt`). Weekday rosters: see §2.10a.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -226,6 +226,18 @@ Constants (code: `SERIES_LIMITS`; a test checks this table against the code):
 | `maxStopsPerDirection` | 10 | Owner decision 2026-11-23 (#143): Routes API Essentials covers at most 10 intermediate waypoints; stops are the only intermediates |
 
 Time helper (`functions/src/shared/time`): "trips left" for a weekday is true when `now` is strictly before `lastDepartureAt[weekday]`. A selected weekday with no date in range has no key and never has trips left.
+
+### 2.10a `series/{seriesId}/rosters/{weekday}` (contract #166, [ADR 0011](adr/0011-weekday-rosters.md))
+The "People on Monday" list (US-14). One doc per weekday, id = the weekday (`mon`..`sun`). Layout decided by the owner 2026-11-26.
+
+| Field | Type | Notes |
+|---|---|---|
+| `hostId` | string | Host uid, copied from the series so one rule can check the host. |
+| `riderIds` | string[] | Uids of riders accepted on this weekday. At most 6 (`SERIES_LIMITS.ridersMax`). No duplicates. |
+
+User ids only: no names, addresses or emails (readers use `profiles` through RC-01). Created lazily with a merge write on the first accept of that weekday; never deleted (an emptied roster keeps `riderIds: []`). Changed only by the backend, in the same transaction as the seat change (accept, remove, leave), together with the `co:` profile-access reasons (maintained by #44). The only writer is `functions/src/shared/roster/` (`readRoster`, `addRosterRider`, `removeRosterRider`).
+
+Rules: `get` only for a consented, non-institution student who is the roster's `hostId` or is in `riderIds`, and only while the parent `series/{seriesId}` has `status == "active"` (one `get()` of the series). No `list`, no collection-group rule, no client create, update or delete. Cancelled and ended series therefore need no roster writes.
 
 ### 2.11 `seriesDrafts/{draftId}`
 Written by the route-preview and post functions. The host may `get` their own draft; no list. Never deleted.
