@@ -249,8 +249,8 @@ describe("decideRequestDay errors", () => {
     const id = await postedSeries(host.uid);
     await rejects(call(host, id, rider, "mon", "accept"), "not-found");
     await send(req(rider, { seriesId: id, weekdays: ["mon"] }));
-    await rejects(call(stranger, id, rider, "mon", "accept"), "permission-denied", "not-series-host");
-    await rejects(call(rider, id, rider, "mon", "accept"), "permission-denied", "not-series-host");
+    await rejects(call(stranger, id, rider, "mon", "accept"), "not-found");
+    await rejects(call(rider, id, rider, "mon", "accept"), "not-found");
     await rejects(call(host, id, rider, "wed", "accept"), "failed-precondition", "day-not-requested");
 
     await call(host, id, rider, "mon", "accept");
@@ -266,6 +266,27 @@ describe("decideRequestDay errors", () => {
     await rejects(call(host2, id2, rider2, "mon", "accept"), "failed-precondition", "series-not-active");
   });
 
+  it("answers a non-host identically for an existing and a missing request (no existence oracle)", async () => {
+    const host = await student();
+    const rider = await student();
+    const ghost = await student();
+    const stranger = await student();
+    const id = await postedSeries(host.uid);
+    await send(req(rider, { seriesId: id, weekdays: ["mon"] }));
+    const shape = async (p: Promise<unknown>) => {
+      try { await p; } catch (e) {
+        const err = e as { code?: string; message?: string; details?: unknown };
+        return { code: err.code, message: err.message, details: err.details };
+      }
+      assert.fail("expected a rejection");
+    };
+    const existing = await shape(call(stranger, id, rider, "mon", "accept"));
+    const missing = await shape(call(stranger, id, ghost, "mon", "accept"));
+    assert.deepEqual(existing, missing);
+    assert.equal(existing.code, "not-found");
+    assert.equal(existing.details, undefined);
+  });
+
   it("uses the host from the series, not the request copy", async () => {
     const host = await student();
     const rider = await student();
@@ -273,7 +294,7 @@ describe("decideRequestDay errors", () => {
     const id = await postedSeries(host.uid);
     await send(req(rider, { seriesId: id, weekdays: ["mon"] }));
     await db.doc(`requests/${rid(id, rider.uid)}`).update({ hostId: imposter.uid });
-    await rejects(call(imposter, id, rider, "mon", "accept"), "permission-denied", "not-series-host");
+    await rejects(call(imposter, id, rider, "mon", "accept"), "not-found");
     await call(host, id, rider, "mon", "accept");
   });
 

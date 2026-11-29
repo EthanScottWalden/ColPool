@@ -43,6 +43,8 @@ export interface DecideRequestDayDeps {
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9]{20}_[A-Za-z0-9_-]+$/;
 
 const internal = () => new HttpsError("internal", "Something went wrong. Try again.");
+/** Same code and message, no reason, for a missing request and for a non-host caller. */
+const notFound = () => new HttpsError("not-found", "Request not found.");
 const fail = (reason: string, message: string) => new HttpsError("failed-precondition", message, { reason });
 
 export function createDecideRequestDayHandler(deps: DecideRequestDayDeps = {}) {
@@ -76,15 +78,15 @@ export function createDecideRequestDayHandler(deps: DecideRequestDayDeps = {}) {
           now,
           afterReads: deps.afterReads,
           guard: ({ request: req, series }) => {
-            if (!req) throw new HttpsError("not-found", "Request not found.");
+            // A missing request and a caller who isn't the host get the same answer, so nobody can
+            // probe `{seriesId}_{riderUid}` to learn whether a rider requested a series (RC-01).
+            if (!req) throw notFound();
             if (!series) {
-              logger.error("decide-request-day: series missing for request", { requestId });
+              logger.error("decide-request-day: series missing for request", { seriesId: req.seriesId });
               throw internal();
             }
             // The host comes from the series read in this transaction, never from the input.
-            if (series.hostId !== uid) {
-              throw new HttpsError("permission-denied", "Only the host can decide this request.", { reason: "not-series-host" });
-            }
+            if (series.hostId !== uid) throw notFound();
             if (series.status !== "active") throw fail("series-not-active", "This series isn't active.");
             const day = req.days?.[weekday];
             if (!day) throw fail("day-not-requested", "That day wasn't requested.");
