@@ -237,7 +237,7 @@ The "People on Monday" list (US-14). One doc per weekday, id = the weekday (`mon
 | `hostId` | string | Host uid, copied from the series so one rule can check the host. |
 | `riderIds` | string[] | Uids of riders accepted on this weekday. At most 6 (`SERIES_LIMITS.ridersMax`). No duplicates. |
 
-User ids only: no names, addresses or emails (readers use `profiles` through RC-01). Created lazily with a merge write on the first accept of that weekday; never deleted (an emptied roster keeps `riderIds: []`). Changed only by the backend, in the same transaction as the seat change (accept, remove, leave), together with the `co:` profile-access reasons (maintained by #44). The only writer is `functions/src/shared/roster/` (`readRoster`, `addRosterRider`, `removeRosterRider`).
+User ids only: no names, addresses or emails (readers use `profiles` through RC-01). Created lazily with a merge write on the first accept of that weekday; never deleted (an emptied roster keeps `riderIds: []`). Changed only by the backend, in the same transaction as the seat change (accept, remove, leave), together with the `co:` profile-access reasons (accept: #40; remove and leave: #44; [ADR 0013](adr/0013-accept-decline-seat-path.md)). The only writer is `functions/src/shared/roster/` (`readRoster`, `addRosterRider`, `removeRosterRider`).
 
 Rules: `get` only for a consented, non-institution student who is the roster's `hostId` or is in `riderIds`, and only while the parent `series/{seriesId}` has `status == "active"` (one `get()` of the series). No `list`, no collection-group rule, no client create, update or delete. Cancelled and ended series therefore need no roster writes.
 
@@ -299,7 +299,7 @@ Transitions (`DAY_TRANSITIONS`, `canTransition`): pending to accepted, declined 
 
 Wording for UI: raw values are never shown (POLICY §11); see [ADR 0012](adr/0012-request-lifecycle-timestamps.md).
 
-No names or other personal data are stored. Sending also writes `schedules/{rider}.entries` (role `rider`, state `pending`, one per weekday), `profileAccess` for RC-01 cases 2 and 3 (`req:<seriesId>`), and one `request_new` notification for the host, in one transaction. Seats are not changed until the host accepts (#40).
+No names or other personal data are stored. Sending also writes `schedules/{rider}.entries` (role `rider`, state `pending`, one per weekday), `profileAccess` for RC-01 cases 2 and 3 (`req:<seriesId>`), and one `request_new` notification for the host, in one transaction. Seats are not changed until the host accepts with `decideRequestDay` (#40, [ADR 0013](adr/0013-accept-decline-seat-path.md)), which also writes `co:` on accept and drops `req:` when no weekday is pending or accepted.
 
 ## 3. Indexes
 `firestore.indexes.json` carries single-field index exemptions for `profileAccess.viewers`, `profileAccess.activeHostedSeries`, `schedules.entries`, `series.days`, `series.openSeats`, `series.lastDepartureAt`, `requests.days`, `seriesDrafts.input` and `seriesDrafts.route`. These maps have per-uid, per-series or per-weekday keys, so automatic indexing would create index entries that no query uses.
