@@ -7,13 +7,16 @@
 ## Module API (`shared/seats/`)
 One path for every seat change: **read, plan, apply**.
 - `loadSeatContext(tx, db, {kind, requestId, weekday, now, guard?, afterReads?})` does every read. Nothing writes before it returns.
-- Pure planners return a `SeatPlan`: `planAccept(ctx, now)`, `planDecline(ctx)` and `planRelease(ctx)`. `planRelease` (a rider leaves an accepted weekday) is minimal and exists in #40 only so the accept-vs-leave race can be tested; #42 owns the real leave, its notification and its permission drops.
-- A `SeatPlan` holds: the series patch (one weekday's `openSeats` and the recomputed `openWeekdays`), request-day patches, schedule patches, roster ops, access deltas and notification events.
+- Pure planners return a `SeatPlan`: `planAccept(ctx, now)`, `planDecline(ctx)`, and, since #41 and #42, `planRemove(ctx)` and `planLeave(ctx)` (leave and withdraw; see [ADR 0014](0014-remove-leave-withdraw.md)). The test-only `planRelease` is gone.
+- A `SeatPlan` holds: the series patch (`openSeats` for each weekday that changed and the recomputed `openWeekdays`), request-day patches, schedule patches, roster ops, access deltas and notification events.
 - `applySeatPlan(tx, db, plan)` is the only code that writes. It throws `SeatWriteLimitError` before writing when the plan needs more than 500 writes.
 - `scheduleConflicts` / `pendingConflictEntries` hold the RC-32 loop that `sendRequest` used to inline (same behavior). The date rule stays in `shared/validation/conflicts.ts` (ADR 0007).
 - `shared/access/` turns `AccessDelta`s into one merge write per owner. Reasons stay sets (ADR 0002 §3); the keys are `req:<seriesId>` and `co:<seriesId>:<weekday>`.
 
 After #40, `shared/seats/` changes only through a contract Issue.
+
+## Owner decision 2026-11-29 (extending the path for #41 and #42)
+Extending `shared/seats/` for remove, leave and withdraw is allowed under this ADR, because it names #41 and #42 as the path's intended users. That covers replacing `planRelease`, the `exit` load kind, `SeatPlan.series` as a map of weekday to seats, and explicit timestamp branches in `applySeatPlan` (withdrawn, left, removed; the old code gave every other status `leftAt`). Details: [ADR 0014](0014-remove-leave-withdraw.md). Any later change to the path still needs a contract Issue.
 
 ## Reads (in this order)
 1. The request. 2. The series. 3. In parallel: the rider's `schedules/{riderId}`, the host's profile (for notification text) and, for accept, the weekday roster (`readRoster`, same transaction, #166 note). 4. On an accept that takes the last seat: `requests.where("seriesId","==",S)`, filtered in memory for `days[wd].status == "pending"` (no new index). 5. On accept: for each pending schedule entry of the rider on the same weekday in another series whose dates share a ride date, that request, that series and that host's profile. A request whose weekday is not really pending is skipped (the schedule is a lookup copy).
@@ -23,7 +26,7 @@ The host is authorized from `series.hostId` of the transaction's own read, never
 ## Writes
 **Accept:** series `openSeats[wd] - 1` and `openWeekdays` (the weekday leaves it at 0); the day becomes `accepted` with `acceptedAt`; the rider's schedule entry becomes `accepted`; `addRosterRider` with the series' `hostId`; `co:` access both ways between the rider and every rider already on that weekday; notification `day_accepted`. If the weekday fills, every other pending request on it gets `declined` / `full` and `declinedAt`, its schedule entry deleted, its `req:` access dropped when it has no pending or accepted day left, and `day_auto_declined_full`. The rider's pending weekdays in other series that conflict get `declined` / `conflict`, the same schedule and `req:` handling against that series' host, and `day_auto_declined_conflict` (text names that series' host and pickup spot).
 **Decline:** `declined` / `host`, schedule entry deleted, `req:` dropped when no day is pending or accepted, `day_declined`.
-Every notification goes to the rider, never to the host (US-15). A request with no pending day leaves the host's list; this is derived, no field.
+Accept and decline notifications go to the rider, never to the host (US-15); only a rider's own leave or withdraw tells the host (ADR 0014). A request with no pending day leaves the host's list; this is derived, no field.
 
 ## Owner decision 2026-11-29 (permissions)
 The seat path writes the permission changes of its own moves, in the same transaction: accept adds `co:` reasons both ways with the weekday's current riders; decline (manual or automatic) drops the host/rider `req:` access once nothing is pending or accepted. #44 keeps remove, leave, withdraw, cancel, end and the full RC-01 Rules matrix. The reason semantics in ADR 0002 §3 are unchanged, so the data model needs no edit.
