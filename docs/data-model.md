@@ -3,7 +3,7 @@
 > **Contract #13 (TMP-04).** Changes only through a separate, reviewed contract-change Issue.
 > Decisions and rejected alternatives: [ADR 0002](adr/0002-firestore-layout.md).
 > Code: `functions/src/shared/schema/` (names, types, limits, key builders, option seeds). The Android Kotlin models must mirror these names exactly.
-> Series, draft and request collections are in §2.10-2.12. Weekday rosters are planned (§2.10), contract Issue #166. Notifications are in §2.9 (#21).
+> Series, draft and request collections are in §2.10-2.12. Weekday rosters are in §2.10a (contract #166). Notifications are in §2.9 (#21).
 
 Conventions:
 - Document ids for per-student docs are the Auth uid.
@@ -185,7 +185,7 @@ Ids are deterministic so a repeated event fails with ALREADY_EXISTS instead of d
 Rules: the recipient (a consented student) may get and list; update may change only `read`, only to `true`; create and delete are denied; no collection-group rule.
 
 ### 2.10 `series/{seriesId}` (contract #20, [ADR 0006](adr/0006-series-draft-seat-layout.md))
-`seriesId` equals the draft id, so posting twice cannot create two series. Written by functions only; any consented student may get or list. Layout confirmed final by the owner 2026-11-26 (ADR 0006): `seriesDrafts` auto id, `series.id == draftId`, abandoned drafts stay `reviewed`. Lifecycle fields `cancelledAt` and `endedAt` added by #26 ([ADR 0012](adr/0012-request-lifecycle-timestamps.md)). Planned, contract Issue #166 (before #40): weekday rosters at `series/{seriesId}/rosters/{weekday}` = `{hostId, riderIds: string[]}` (uids only, at most 6), created lazily on the first accept inside the seat transaction, readable by the consented host or a listed rider while the series is active. No code or Rules yet.
+`seriesId` equals the draft id, so posting twice cannot create two series. Written by functions only; any consented student may get or list. Layout confirmed final by the owner 2026-11-26 (ADR 0006): `seriesDrafts` auto id, `series.id == draftId`, abandoned drafts stay `reviewed`. Lifecycle fields `cancelledAt` and `endedAt` added by #26 ([ADR 0012](adr/0012-request-lifecycle-timestamps.md)). Weekday rosters: see §2.10a.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -211,7 +211,7 @@ Rules: the recipient (a consented student) may get and list; update may change o
 
 Created by the post-series function in one transaction with the draft update, the host's `schedules` entries and `profileAccess.activeHostedSeries` ([ADR 0009](adr/0009-post-series.md)).
 
-After posting only `SERIES_MUTABLE_FIELDS` (`openSeats`, `openWeekdays`, `status`, `cancelledAt`, `endedAt`) change, and only from functions; `cancelledAt` and `endedAt` are also mutable (#26). Routes never change (RC-12).
+After posting only `SERIES_MUTABLE_FIELDS` (`openSeats`, `openWeekdays`, `status`, `cancelledAt`, `endedAt`) change, and only from functions (`cancelledAt` and `endedAt` added by #26). Routes never change (RC-12).
 
 Constants (code: `SERIES_LIMITS`; a test checks this table against the code):
 
@@ -228,6 +228,18 @@ Constants (code: `SERIES_LIMITS`; a test checks this table against the code):
 | `maxStopsPerDirection` | 10 | Owner decision 2026-11-23 (#143): Routes API Essentials covers at most 10 intermediate waypoints; stops are the only intermediates |
 
 Time helper (`functions/src/shared/time`): "trips left" for a weekday is true when `now` is strictly before `lastDepartureAt[weekday]`. A selected weekday with no date in range has no key and never has trips left.
+
+### 2.10a `series/{seriesId}/rosters/{weekday}` (contract #166, [ADR 0011](adr/0011-weekday-rosters.md))
+The "People on Monday" list (US-14). One doc per weekday, id = the weekday (`mon`..`sun`). Layout decided by the owner 2026-11-26.
+
+| Field | Type | Notes |
+|---|---|---|
+| `hostId` | string | Host uid, copied from the series so one rule can check the host. |
+| `riderIds` | string[] | Uids of riders accepted on this weekday. At most 6 (`SERIES_LIMITS.ridersMax`). No duplicates. |
+
+User ids only: no names, addresses or emails (readers use `profiles` through RC-01). Created lazily with a merge write on the first accept of that weekday; never deleted (an emptied roster keeps `riderIds: []`). Changed only by the backend, in the same transaction as the seat change (accept, remove, leave), together with the `co:` profile-access reasons (maintained by #44). The only writer is `functions/src/shared/roster/` (`readRoster`, `addRosterRider`, `removeRosterRider`).
+
+Rules: `get` only for a consented, non-institution student who is the roster's `hostId` or is in `riderIds`, and only while the parent `series/{seriesId}` has `status == "active"` (one `get()` of the series). No `list`, no collection-group rule, no client create, update or delete. Cancelled and ended series therefore need no roster writes.
 
 ### 2.11 `seriesDrafts/{draftId}`
 Written by the route-preview and post functions. The host may `get` their own draft; no list. Never deleted.
@@ -283,7 +295,7 @@ Transitions (`DAY_TRANSITIONS`, `canTransition`): pending to accepted, declined 
 
 **Cancel and end.** In the same transaction that sets `cancelledAt` / `endedAt`, each pending weekday becomes `declined` with `declinedAt` set and `declineReason` `series-cancelled` or `series-ended`. Accepted weekdays stay `accepted`; the series' `cancelledAt` and `endDate` bound them. `endedAt` is when the end job ran; the counting cutoff is `endDate` in Pacific time. The end job sets `endedAt` only while `status` is `active`, so running it twice is safe.
 
-**Counting a trip (RC-23, DD-14; code is the Phase 5 module, TMP-41).** A rider's trip on weekday w with scheduled departure D counts when all hold: `acceptedAt` is strictly before D; no `leftAt` or `removedAt` at or before D; no `series.cancelledAt` at or before D; D is on or before `endDate` (Pacific). A host trip counts if at least one rider trip counts.
+**Counting a trip (RC-23, DD-14; code is the Phase 5 module, TMP-41).** A rider's trip on weekday w with scheduled departure D counts when all hold: `acceptedAt` is strictly before D; no `leftAt` or `removedAt` strictly before D; no `series.cancelledAt` strictly before D (RC-23 says "before that departure", so an event exactly at D still counts that trip); D is on or before `endDate` (Pacific). A host trip counts if at least one rider trip counts.
 
 Wording for UI: raw values are never shown (POLICY §11); see [ADR 0012](adr/0012-request-lifecycle-timestamps.md).
 

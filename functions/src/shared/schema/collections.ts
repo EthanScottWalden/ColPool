@@ -19,3 +19,6 @@ export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
 
 /** The single option-list document: `options/profile`. */
 export const OPTIONS_PROFILE_DOC_ID = "profile";
+
+/** Subcollection under `series/{seriesId}`: one roster doc per weekday, id = weekday (contract #166). */
+export const ROSTERS_SUBCOLLECTION = "rosters";
