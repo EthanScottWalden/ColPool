@@ -13,7 +13,7 @@
 Additive only: `status` and `createdAt` stay final (ADR 0010). Fields, transitions and the counting rule are in [data model](../data-model.md) §2.10 and §2.12. Code: `REQUEST_DAY_STATUSES`, `DECLINE_REASONS`, `RequestDayState`, `DAY_TRANSITIONS`, `canTransition`; `SeriesDoc.cancelledAt` / `endedAt`, both added to `SERIES_MUTABLE_FIELDS`. All timestamps are server timestamps. The requested time is `request.createdAt` (one call sends every weekday), so there is no per-day `requestedAt`.
 
 ## Security Rules
-No change. `firestore.rules` checks only `riderId`, `hostId` and student status for `requests` (read only, no client write), and the series rule is read-only for students. New fields are covered by the existing rules. Confirmed against `firestore.rules` (requests block, around line 168).
+No change. `firestore.rules` checks only `riderId`, `hostId` and student status for `requests` (read only, no client write), and the series rule is read-only for students. New fields are covered by the existing rules. Confirmed against `firestore.rules` (requests block, `match /requests/{requestId}`).
 
 ## UI wording (POLICY §11)
 Raw enum values are never shown. Hosts and riders see pending, accepted and declined, plus plain phrases for the others ("You left", "Removed by host", "Withdrawn"). The Android code passes unknown statuses through as raw text (`android/.../ui/hosting/HostRequestsModel.kt:54`), so the UI Issues (#43, #45) must map the new values. No Android change in #26.

@@ -2,7 +2,7 @@
 
 - **Status:** Accepted (owner decisions, 2026-11-14)
 - **Issue:** #13 (TMP-04), a contract Issue
-- **Scope:** collections and shapes for accounts, consent, profiles, private details, profile permissions, the RC-32 schedule lookup, campus points and option lists. Series, drafts, requests and rosters stay with #20 and #44. Field-level detail is in [`docs/data-model.md`](../data-model.md); the code is `functions/src/shared/schema/`.
+- **Scope:** collections and shapes for accounts, consent, profiles, private details, profile permissions, the RC-32 schedule lookup, campus points and option lists. Series, drafts, requests and rosters are in ADRs 0006, 0010, 0011 and 0012. Field-level detail is in [`docs/data-model.md`](../data-model.md); the code is `functions/src/shared/schema/`.
 - **Not in this Issue:** `firestore.rules` stays default deny. Baseline rules ship with #18. The rule shapes below are the intent only.
 
 ## Decisions
