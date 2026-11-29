@@ -11,7 +11,7 @@ import type { SeriesDoc } from "./shared/schema/series.ts";
 import type { ProfileDoc, ScheduleDoc, ScheduleEntry } from "./shared/schema/types.ts";
 import { WEEKDAYS, isWeekday, type Weekday } from "./shared/schema/weekday.ts";
 import { hasTripsLeft, pacificDateOf } from "./shared/time/pacific.ts";
-import { conflictingWeekdays } from "./shared/validation/conflicts.ts";
+import { scheduleConflicts } from "./shared/seats/index.ts";
 import { DRAFT_ID_PATTERN } from "./routePreview.ts";
 
 // Callable `sendRequest` (#35, TMP-26, ADR 0010): one pending request per rider and series,
@@ -90,17 +90,11 @@ export function createSendRequestHandler(deps: SendRequestDeps = {}) {
 
       // Per weekday: seat, trips left, conflict with an accepted or hosted weekday (pending is ignored).
       const today = pacificDateOf(now);
-      const entries = Object.values((scheduleSnap.data() as ScheduleDoc | undefined)?.entries ?? {}).filter(
-        (e: ScheduleEntry) => e.state === "accepted" || e.state === "hosting",
+      const conflicts = scheduleConflicts(
+        (scheduleSnap.data() as ScheduleDoc | undefined)?.entries,
+        { weekdays: chosen, startDate: series.startDate, endDate: series.endDate },
+        today,
       );
-      const conflicts = new Set<Weekday>();
-      for (const e of entries) {
-        for (const wd of conflictingWeekdays(
-          { weekdays: chosen, startDate: series.startDate, endDate: series.endDate },
-          { weekdays: [e.weekday], startDate: e.startDate, endDate: e.endDate },
-          today,
-        )) conflicts.add(wd);
-      }
       const failures: { weekday: Weekday; reason: WeekdayFailure }[] = [];
       for (const wd of chosen) {
         const last = series.lastDepartureAt?.[wd];
