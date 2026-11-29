@@ -126,3 +126,14 @@ export interface ProfileOptionsDoc {
   traits: OptionEntry[];
   traitIds: string[];
 }
+
+/**
+ * `series/{seriesId}/rosters/{weekday}` (contract #166). Backend only; the host and the
+ * listed riders may `get` it while the series is active. User ids only: no names,
+ * addresses or emails. At most `SERIES_LIMITS.ridersMax` (6) riders. Created lazily on the
+ * first accept of that weekday, by `functions/src/shared/roster/`.
+ */
+export interface RosterDoc {
+  hostId: string;
+  riderIds: string[];
+}

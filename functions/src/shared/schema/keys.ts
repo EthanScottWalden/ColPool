@@ -37,3 +37,9 @@ export function scheduleEntryKey(seriesId: string, weekday: Weekday): string {
   checkWeekday(weekday);
   return `${seriesId}_${weekday}`;
 }
+
+/** Field names of `series/{seriesId}/rosters/{weekday}` (contract #166). Rules use the same names. */
+export const ROSTER_FIELDS = {
+  hostId: "hostId",
+  riderIds: "riderIds",
+} as const;

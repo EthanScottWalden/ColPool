@@ -156,6 +156,16 @@ service cloud.firestore {
       allow get, list: if isStudent();
     }
 
+    // ---- weekday rosters (#166, ADR 0011, data-model §2.10a) -------------
+    // series/{seriesId}/rosters/{weekday} = {hostId, riderIds}. Backend written only.
+    // get only (no list): the consented host or a listed rider, while the parent series is
+    // active, so cancel and end never need to touch rosters. Client writes are default deny.
+    match /series/{seriesId}/rosters/{weekday} {
+      allow get: if isStudent() &&
+        (resource.data.hostId == request.auth.uid || request.auth.uid in resource.data.riderIds) &&
+        get(/databases/$(database)/documents/series/$(seriesId)).data.status == 'active';
+    }
+
     // The host may get their own draft (to resume). No list, no client write (data-model §2.11).
     match /seriesDrafts/{draftId} {
       allow get: if isStudent() && resource.data.hostId == request.auth.uid;

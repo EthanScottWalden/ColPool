@@ -9,7 +9,7 @@
 - `series/{seriesId}`, with `seriesId` equal to the draft id so posting is idempotent. One document holds the schedule, stored routes, `openSeats` per weekday (the seat source of truth, starting at `maxRiders`) and the search fields `status` and `openWeekdays`. Any consented student may get or list; no client write, host included (RC-12).
 - Seats are a map on the series document, so a seat change, `openWeekdays` and status change in one transaction with the request (ARCHITECTURE §4).
 - `lastDepartureAt` per weekday is computed once at posting, so the "trips left" check (RC-33) never recomputes dates or calls a service.
-- After posting only `openSeats`, `openWeekdays` and `status` change (`SERIES_MUTABLE_FIELDS`). Status moves active to cancelled or active to ended; both terminal. `cancelledAt`/`endedAt` are left to #26.
+- After posting only `openSeats`, `openWeekdays` and `status` change (`SERIES_MUTABLE_FIELDS`). Status moves active to cancelled or active to ended; both terminal. `cancelledAt` and `endedAt` were added later by #26 ([ADR 0012](0012-request-lifecycle-timestamps.md)).
 - Time: `functions/src/shared/time`, Intl only, no new dependency. Search query uses indexes in `firestore.indexes.json`.
 
 ## Alternative rejected: a `seats` subcollection (one doc per weekday)
@@ -27,4 +27,4 @@ It would spread a series' seat state across documents, so one transaction touche
 RC-32 open item 3 (do weekdays with no trips left still block a student's schedule?) is closed by [ADR 0007](0007-shared-series-validation.md)'s 2026-11-23 decision (a conflict is a shared ride date on that weekday, today or later), so `lastDepartureAt` in `ScheduleEntry` is not needed and #13's contract is unchanged.
 
 ## Later work
-Only optional fields are added: `series.cancelledAt` and `endedAt` (#26). Weekday rosters are planned separately (data model §2.10).
+Done as additive changes: `series.cancelledAt` and `endedAt` (#26, [ADR 0012](0012-request-lifecycle-timestamps.md)), and weekday rosters as a subcollection (#166, [ADR 0011](0011-weekday-rosters.md), data model §2.10a).

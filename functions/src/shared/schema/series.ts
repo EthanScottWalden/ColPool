@@ -84,7 +84,7 @@ export interface SeriesDraftDoc {
 
 /**
  * `series/{seriesId}`; `seriesId` equals the draft id (posting is idempotent).
- * Backend only; every student may read. `cancelledAt` / `endedAt` belong to #26.
+ * Backend only; every student may read.
  */
 export interface SeriesDoc {
   hostId: string;
@@ -106,11 +106,21 @@ export interface SeriesDoc {
   lastDepartureAt: Partial<Record<Weekday, TimestampLike>>;
   inputHash: string;
   postedAt: TimestampLike;
+  /** Server time of the cancel (#26). Set with `status: "cancelled"`, in the same transaction. */
+  cancelledAt?: TimestampLike;
+  /** Server time the end job ran (#26), not the counting cutoff (that is `endDate`). Set only while active. */
+  endedAt?: TimestampLike;
 }
 
 /**
  * Fields a lifecycle function may change after posting. Everything else is immutable
- * (RC-12: routes never recalculate). #26 adds `cancelledAt` and `endedAt`.
+ * (RC-12: routes never recalculate).
  * Status moves only active -> cancelled and active -> ended; both are terminal.
  */
-export const SERIES_MUTABLE_FIELDS = ["openSeats", "openWeekdays", "status"] as const;
+export const SERIES_MUTABLE_FIELDS = [
+  "openSeats",
+  "openWeekdays",
+  "status",
+  "cancelledAt",
+  "endedAt",
+] as const;
