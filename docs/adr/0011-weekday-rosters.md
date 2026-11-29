@@ -14,6 +14,6 @@
 `functions/src/shared/roster/` is the only code that writes rosters. It takes the transaction and never reads by itself: Firestore requires reads before writes, so the seat path calls `readRoster` among its other reads, then passes the result to `addRosterRider` or `removeRosterRider`. Adding is idempotent (already listed: no write) and throws `RosterFullError` before writing when 6 riders are listed. Removing a missing rider or roster writes nothing.
 
 ## Not decided here
-- The `co:<seriesId>:<weekday>` profile-access reasons ([ADR 0002](0002-firestore-layout.md) §3) must change in the same transaction as the roster. Maintaining them is #44. The writer does not touch `profileAccess`.
-- No lifecycle function calls the writer yet (#40 to #42).
+- The `co:<seriesId>:<weekday>` profile-access reasons ([ADR 0002](0002-firestore-layout.md) §3) must change in the same transaction as the roster. The writer does not touch `profileAccess`. #40 writes `co:` on accept in the seat path ([ADR 0013](0013-accept-decline-seat-path.md), owner decision 2026-11-29); #44 keeps remove, leave, withdraw, cancel and end.
+- #40 calls the writer (accept); #41 and #42 follow.
 - Request statuses and `series.cancelledAt` / `endedAt` are #26 ([ADR 0012](0012-request-lifecycle-timestamps.md)).

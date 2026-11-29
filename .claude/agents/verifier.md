@@ -34,6 +34,7 @@ You are ColPool's verifier. You check a change against its Issue and the approve
 - Functions trust only the auth token and server state, and re-check every rule the UI checks. The consent gate and institution claim are enforced.
 - Starting address and email never reach another user's view, notification text, logs or the export (except the US-17 email column).
 - No secrets, keys or Firebase config committed. Nothing deleted.
+- Callables that take a composite or guessable id (e.g. `{seriesId}_{uid}`): a missing record and a caller who isn't allowed get the same error code and message, so they can't be used to test whether a record exists. Logs hold no uids beyond what ARCHITECTURE allows (#40 review).
 
 **Return only:**
 1. Verdict per lens run: PASS / CHANGES_NEEDED / UNCERTAIN
