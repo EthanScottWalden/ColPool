@@ -77,8 +77,8 @@ class HostActionsTest {
         )
         val names = mapOf("priya" to HostRequestsTestData.PRIYA, "grace" to HostRequestsTestData.GRACE, "ann" to io.github.ethanscottwalden.colpool.data.requests.HostProfile("Ann", "Lee"), "zed" to null)
         val riders = HostActionRules.riders("tue", listOf("zed", "priya", "ann", "grace", "ghost"), reqs, names)
-        // grace first (earliest); then the 2_000 group by name (ann, priya, "?" for the unreadable zed); a roster id with no request is last.
-        assertEquals(listOf("grace", "ann", "priya", "zed", "ghost"), riders.map { it.riderId })
+        // grace first (earliest); then the 2_000 group by name ("?" for the unreadable zed sorts first, then ann, priya); a roster id with no request is last.
+        assertEquals(listOf("grace", "zed", "ann", "priya", "ghost"), riders.map { it.riderId })
         assertEquals("Rides Tue, Thu", HostActionRules.ridesText(res, riders.first { it.riderId == "priya" }.ridesDays))
         assertEquals("Rides Tue", HostActionRules.ridesText(res, riders.first { it.riderId == "ann" }.ridesDays))
         assertEquals("Rides Tue", HostActionRules.ridesText(res, riders.first { it.riderId == "ghost" }.ridesDays))

@@ -5,6 +5,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,8 +53,8 @@ class HostActionsScreenTest {
     @Test fun ridersShowNameRidesProfileAndRemoveWithoutContactDetails() {
         var removed: String? = null
         show(HostActionsTestData.withRiders(), HostingActions(onAskRemove = { id, rider, w -> removed = "$id $rider ${w.id}" }))
-        composeRule.onNodeWithText("Grace Wu").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Rides Tue, Thu").assertExists()
+        composeRule.onAllNodesWithText("Grace Wu")[0].performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Rides Tue, Thu")[0].assertExists()
         composeRule.onNodeWithTag(HostingTags.riderProfile("grace", SeriesWeekday.Tue)).assertExists()
         composeRule.onNodeWithTag(HostingTags.remove("grace", SeriesWeekday.Tue)).performScrollTo().performClick()
         assertEquals("s1_grace grace tue", removed)

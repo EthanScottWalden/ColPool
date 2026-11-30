@@ -402,7 +402,7 @@ private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostReques
                     Button(
                         onClick = { actions.onAccept(r.id, w) }, enabled = !full && !requests.busy,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.accept(r.id, w)).semantics { contentDescription = acceptCd },
-                    ) { Text(stringResource(if (full) R.string.host_full else R.string.host_accept), Modifier.clearAndSetSemantics {}) }
+                    ) { Text(stringResource(if (full) R.string.host_full else R.string.host_accept)) }
                     OutlinedButton(
                         onClick = { actions.onAskDecline(r.id, r.riderId, w) }, enabled = !requests.busy,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.decline(r.id, w)).semantics { contentDescription = declineCd },
