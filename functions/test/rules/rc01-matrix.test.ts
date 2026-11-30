@@ -138,6 +138,9 @@ describe("RC-01 matrix", () => {
     await accept(host, id, l, "mon"); await accept(host, id, m, "mon");
     await accept(host, id, two, "mon"); await accept(host, id, two, "wed");
 
+    // Access exists before each change, so each deny below can't pass trivially.
+    for (const r of [w, l, m, two]) await both(host, r, true);
+    await both(l, m, true);
     await withdrawDay(w, id, "mon");
     await seeProfile(host, w, false);
     await leaveDay(l, id, "mon");
