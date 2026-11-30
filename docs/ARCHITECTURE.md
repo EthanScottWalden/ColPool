@@ -114,7 +114,7 @@ Each exists **exactly once**. Changing one is its own reviewed contract-change i
 | Shared series validation and weekday-conflict test (`functions/src/shared/validation/`; [ADR 0007](adr/0007-shared-series-validation.md)) | route preview **and** post; conflict test also #35, #40 | #23 (TMP-15) |
 | Notification writer | every function that notifies, daily job | #21 (TMP-28) |
 | Per-weekday timestamp contract (accepted / left / removed / cancelled, server timestamps; [ADR 0012](adr/0012-request-lifecycle-timestamps.md)) | lifecycle functions, trip counting | #26 (TMP-31) |
-| Seat-update path (Firestore transaction: `functions/src/shared/seats/`, [ADR 0013](adr/0013-accept-decline-seat-path.md)) | accept, remove, leave, cancel | inside #40 (TMP-32) |
+| Seat-update path (Firestore transaction: `functions/src/shared/seats/`, [ADR 0013](adr/0013-accept-decline-seat-path.md)) | accept, decline, remove, leave, withdraw, cancel | inside #40 (TMP-32); extended for #41, #42 (owner decision 2026-11-29, [ADR 0014](adr/0014-remove-leave-withdraw.md)) |
 | Trip-counting module (departure-time rule; takes records, returns counted trips) | export, Phase 6 checks | #29 (TMP-41) |
 | Consent gate (rejects student accounts without a consent record) | every student-facing function | inside #14 (TMP-05) |
 
