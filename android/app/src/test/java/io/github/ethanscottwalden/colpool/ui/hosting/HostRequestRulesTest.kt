@@ -41,9 +41,11 @@ class HostRequestRulesTest {
         assertEquals(DayStatus.Pending, HostRequestRules.status("pending"))
         assertEquals(DayStatus.Accepted, HostRequestRules.status("accepted"))
         assertEquals(DayStatus.Declined, HostRequestRules.status("declined"))
-        assertEquals(DayStatus.Other("on-hold"), HostRequestRules.status("on-hold"))
-        assertEquals(DayStatus.Other("?"), HostRequestRules.status("  "))
-        assertEquals(24, (HostRequestRules.status("x".repeat(80)) as DayStatus.Other).raw.length)
+        assertEquals(DayStatus.Withdrawn, HostRequestRules.status("withdrawn"))
+        assertEquals(DayStatus.Left, HostRequestRules.status("left"))
+        assertEquals(DayStatus.Removed, HostRequestRules.status("removed"))
+        assertEquals(DayStatus.Unknown, HostRequestRules.status("on-hold"))
+        assertEquals(DayStatus.Unknown, HostRequestRules.status("  "))
     }
 
     @Test fun listsOnlyRequestsWithAPendingDayOldestFirst() {

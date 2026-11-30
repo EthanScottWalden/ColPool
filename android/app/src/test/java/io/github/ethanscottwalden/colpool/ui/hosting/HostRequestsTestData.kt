@@ -2,6 +2,7 @@ package io.github.ethanscottwalden.colpool.ui.hosting
 
 import com.google.firebase.Timestamp
 import io.github.ethanscottwalden.colpool.data.model.ProfileOptions
+import io.github.ethanscottwalden.colpool.data.requests.HostActionResult
 import io.github.ethanscottwalden.colpool.data.requests.HostProfile
 import io.github.ethanscottwalden.colpool.data.requests.HostRequestsBackend
 import io.github.ethanscottwalden.colpool.data.requests.IncomingRequest
@@ -33,6 +34,27 @@ class FakeHostRequestsBackend : HostRequestsBackend {
         gate?.await()
         return profiles[riderId]
     }
+    val rosters = mutableMapOf<String, MutableSharedFlow<List<String>?>>()
+    fun roster(weekday: String) = rosters.getOrPut(weekday) { MutableSharedFlow(replay = 1) }
+    override fun observeRoster(seriesId: String, weekdayId: String): Flow<List<String>?> = roster(weekdayId)
+
+    /** Each call made: `decide:<requestId>:<weekday>:<accept|decline>` or `remove:<requestId>:<weekday>`. */
+    val calls = mutableListOf<String>()
+    var actionResult: HostActionResult = HostActionResult.Done
+    var actionGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    override suspend fun decideDay(requestId: String, weekdayId: String, accept: Boolean): HostActionResult {
+        calls += "decide:$requestId:$weekdayId:${if (accept) "accept" else "decline"}"
+        actionGate?.await()
+        return actionResult
+    }
+
+    override suspend fun removeRiderDay(requestId: String, weekdayId: String): HostActionResult {
+        calls += "remove:$requestId:$weekdayId"
+        actionGate?.await()
+        return actionResult
+    }
+
     override suspend fun loadOptions(): ProfileOptions = optionsError?.let { throw it } ?: options
 }
 
@@ -40,9 +62,11 @@ class FakeHostRequestsBackend : HostRequestsBackend {
 object HostRequestsTestData {
     val MAYA = HostProfile("Maya", "Okafor", age = 21, year = "junior", major = "nursing", interests = listOf("music", "coffee"), aboutMe = "Early classes, quiet rides.")
     val JORDAN = HostProfile("Jordan", "Reyes")
+    val GRACE = HostProfile("Grace", "Wu")
+    val PRIYA = HostProfile("Priya", "Nair")
 
     fun request(id: String, seriesId: String = "s1", riderId: String = "rider-$id", created: Long = 1_000, vararg days: Pair<String, String>) =
-        IncomingRequest("${seriesId}_$riderId", seriesId, riderId, created, days.map { RequestDay(it.first, it.second) })
+        IncomingRequest("${seriesId}_$riderId", seriesId, riderId, created, days.map { RequestDay(it.first, it.second, if (it.second == "accepted") created else null) })
 
     fun doc(seriesId: String = "s1", riderId: String = "r1", days: Map<String, Any?> = mapOf("tue" to mapOf("status" to "pending")), created: Any? = Timestamp(1_764_000_000, 0)): Map<String, Any?> =
         mapOf("seriesId" to seriesId, "riderId" to riderId, "hostId" to "host1", "weekdays" to days.keys.toList(), "days" to days, "createdAt" to created)
@@ -56,4 +80,29 @@ object HostRequestsTestData {
     )
 
     val NAMES: Map<String, HostProfile?> = mapOf("maya" to MAYA, "jordan" to JORDAN)
+}
+
+/** Host-action sample state: the sample series has Tue 2 open and Thu 3 open; these tests set Thu to full where it matters. */
+object HostActionsTestData {
+    val SERIES = HostingTestData.series("s1", HostingTestData.doc(open = mapOf("tue" to 2, "thu" to 0)))
+
+    private val names = HostRequestsTestData.NAMES + ("grace" to HostRequestsTestData.GRACE) + ("priya" to HostRequestsTestData.PRIYA)
+
+    private val requests = listOf(
+        HostRequestsTestData.request("a", riderId = "maya", created = 1_000, days = arrayOf("tue" to "pending", "thu" to "accepted")),
+        HostRequestsTestData.request("b", riderId = "jordan", created = 2_000, days = arrayOf("tue" to "pending", "thu" to "pending")),
+    )
+
+    fun pending() = HostRequestsUiState(forSeries = requests, seriesRequests = requests, seriesLoaded = true, names = names)
+
+    private val riderRequests = listOf(
+        HostRequestsTestData.request("g", riderId = "grace", created = 1_000, days = arrayOf("tue" to "accepted", "thu" to "accepted")),
+        HostRequestsTestData.request("p", riderId = "priya", created = 2_000, days = arrayOf("tue" to "accepted")),
+        HostRequestsTestData.request("m", riderId = "maya", created = 3_000, days = arrayOf("thu" to "accepted")),
+    )
+
+    fun withRiders() = HostRequestsUiState(
+        forSeries = requests, seriesRequests = requests + riderRequests, seriesLoaded = true, names = names,
+        rosters = mapOf("tue" to listOf("priya", "grace"), "thu" to listOf("grace", "maya")),
+    )
 }

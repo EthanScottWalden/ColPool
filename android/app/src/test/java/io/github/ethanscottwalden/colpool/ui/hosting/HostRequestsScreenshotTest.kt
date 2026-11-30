@@ -63,4 +63,24 @@ class HostRequestsScreenshotTest {
             hostingTab = { HostingListContent(HostingTestData.state(listOf(HostingTestData.series("s1"))), HostingActions(), it) },
         )
     }
+
+    private fun hostShot(name: String, requests: HostRequestsUiState) = shoot(name) {
+        HostedSeriesDetailsContent(HostingTestData.state(listOf(HostActionsTestData.SERIES), selectedId = "s1", activeDay = SeriesWeekday.Tue), HostingActions(), requests = requests)
+    }
+
+    /** Pending requests with Accept and Decline; Thursday is full. Goldens: host_actions_*.png */
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsRequests() = hostShot("host_actions_requests", HostActionsTestData.pending())
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsRiders() = hostShot("host_actions_riders", HostActionsTestData.withRiders().copy(forSeries = emptyList()))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsRemoveSheet() = hostShot("host_actions_remove_sheet", HostActionsTestData.withRiders().copy(confirm = HostConfirm.Remove("s1_grace", "grace", SeriesWeekday.Tue)))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsDeclineSheet() = hostShot("host_actions_decline_sheet", HostActionsTestData.pending().copy(confirm = HostConfirm.Decline("s1_maya", "maya", SeriesWeekday.Tue)))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsError() = hostShot("host_actions_error", HostActionsTestData.pending().copy(errorText = io.github.ethanscottwalden.colpool.R.string.host_error_full))
 }
