@@ -43,6 +43,10 @@ export function formatEndDate(iso: string): string {
   return `${MONTHS[month - 1] as string} ${day}`;
 }
 
+function eventDays(event: { weekday?: Weekday; weekdays?: Weekday[] }): string {
+  return event.weekdays ? formatDayList(event.weekdays) : dayName(event.weekday as Weekday);
+}
+
 export function buildNotificationText(event: NotificationEvent): NotificationText {
   const s = checkedSeries(event.series);
   const seriesLine = `${s.hostFirst}'s series from ${s.pickupSpot}`;
@@ -76,12 +80,12 @@ export function buildNotificationText(event: NotificationEvent): NotificationTex
     case "rider_left":
       return make(
         "Rider left",
-        `${personName(event.rider)} left your series on ${dayName(event.weekday)}. A seat opened up.`,
+        `${personName(event.rider)} left your series on ${eventDays(event)}. ${event.weekdays ? "Seats" : "A seat"} opened up.`,
       );
     case "request_withdrawn":
       return make(
         "Request withdrawn",
-        `${personName(event.rider)} withdrew their request for ${dayName(event.weekday)}.`,
+        `${personName(event.rider)} withdrew their request for ${eventDays(event)}.`,
       );
     case "series_cancelled":
       return make("Series cancelled", `${s.hostName} cancelled a series you requested to join.`);

@@ -8,7 +8,7 @@
 //
 // NOT done here: the `co:<seriesId>:<weekday>` profile-access reasons (ADR 0002 §3, RC-01 case 4)
 // must change in the same transaction as the roster. The seat path (ADR 0013) does that for accept
-// (#40); #44 keeps remove, leave and the rest. A caller that changes the roster without it leaves
+// (#40); remove and leave do the same (#41, #42, ADR 0014). A caller that changes the roster without it leaves
 // profile access wrong.
 
 import { FieldValue, type DocumentReference, type Firestore, type Transaction } from "firebase-admin/firestore";
