@@ -3,6 +3,7 @@ package io.github.ethanscottwalden.colpool.ui.hosting
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -39,6 +43,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -62,13 +67,24 @@ object HostingTags {
     const val Empty = "hosting_empty"
     const val Retry = "hosting_retry"
     const val Back = "hosting_details_back"
-    const val Riders = "hosting_riders_none"
+    fun noRiders(w: SeriesWeekday) = "hosting_riders_none_${w.id}"
+    const val Error = "hosting_action_error"
+    const val ErrorDismiss = "hosting_action_error_dismiss"
+    const val Progress = "hosting_action_progress"
+    const val Scrim = "hosting_sheet_scrim"
+    const val Sheet = "hosting_sheet"
+    const val SheetConfirm = "hosting_sheet_confirm"
+    const val SheetKeep = "hosting_sheet_keep"
+    fun accept(requestId: String, w: SeriesWeekday) = "hosting_accept_${requestId}_${w.id}"
+    fun decline(requestId: String, w: SeriesWeekday) = "hosting_decline_${requestId}_${w.id}"
+    fun remove(riderId: String, w: SeriesWeekday) = "hosting_remove_${riderId}_${w.id}"
+    fun riderProfile(riderId: String, w: SeriesWeekday) = "hosting_rider_profile_${riderId}_${w.id}"
     const val Requests = "hosting_requests_none"
     const val RequestsFailed = "hosting_requests_failed"
     const val RequestsRetry = "hosting_requests_retry"
     const val RequestsHeading = "hosting_requests_heading"
     fun request(id: String) = "hosting_request_$id"
-    const val Badge = "hosting_seats_badge"
+    fun badge(w: SeriesWeekday) = "hosting_seats_badge_${w.id}"
     fun row(id: String) = "hosting_row_$id"
     fun day(w: SeriesWeekday) = "hosting_day_${w.id}"
 }
@@ -82,6 +98,12 @@ class HostingActions(
     /** Opens the requester's profile; the argument is the rider id (never shown). */
     val onOpenRequest: (String) -> Unit = {},
     val onRetryRequests: () -> Unit = {},
+    val onAccept: (requestId: String, weekday: SeriesWeekday) -> Unit = { _, _ -> },
+    val onAskDecline: (requestId: String, riderId: String, weekday: SeriesWeekday) -> Unit = { _, _, _ -> },
+    val onAskRemove: (requestId: String, riderId: String, weekday: SeriesWeekday) -> Unit = { _, _, _ -> },
+    val onConfirm: () -> Unit = {},
+    val onDismissConfirm: () -> Unit = {},
+    val onDismissError: () -> Unit = {},
 )
 
 /** Stateful Hosting tab. */
@@ -98,7 +120,10 @@ fun HostedSeriesDetailsScreen(viewModel: HostingViewModel, requests: HostRequest
     val requestsState by requests.state.collectAsStateWithLifecycle()
     BackHandler { viewModel.close() }
     HostedSeriesDetailsContent(
-        state, HostingActions(onBack = viewModel::close, onSelectDay = viewModel::selectDay, onOpenRequest = requests::openProfile, onRetryRequests = requests::retrySeries), modifier, requestsState,
+        state, HostingActions(onBack = viewModel::close, onSelectDay = viewModel::selectDay, onOpenRequest = requests::openProfile, onRetryRequests = requests::retrySeries,
+            onAccept = requests::accept, onAskDecline = requests::askDecline, onAskRemove = requests::askRemove,
+            onConfirm = requests::confirm, onDismissConfirm = requests::dismissConfirm, onDismissError = requests::dismissError,
+        ), modifier, requestsState,
     )
 }
 
@@ -185,10 +210,15 @@ private fun SeriesRow(s: HostedSeries, year: Int, onOpen: (String) -> Unit) {
 fun HostedSeriesDetailsContent(state: HostingUiState, actions: HostingActions, modifier: Modifier = Modifier, requests: HostRequestsUiState = HostRequestsUiState()) {
     val s = state.selected
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(Modifier.fillMaxSize()) {
-            val res = LocalContext.current.resources
-            Header(if (s == null) "" else stringResource(R.string.hosting_details_title, HostingText.weekdays(res, s.weekdayIds)), actions.onBack)
-            if (s != null) Details(state, s, actions, requests)
+        Box(Modifier.fillMaxSize()) {
+            // The sheet hides what is behind it from accessibility.
+            Column(Modifier.fillMaxSize().then(if (requests.confirm != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+                val res = LocalContext.current.resources
+                Header(if (s == null) "" else stringResource(R.string.hosting_details_title, HostingText.weekdays(res, s.weekdayIds)), actions.onBack)
+                ActionStatus(requests, actions.onDismissError)
+                if (s != null) Details(state, s, actions, requests)
+            }
+            requests.confirm?.let { ConfirmSheet(it, requests, actions) }
         }
     }
 }
@@ -228,17 +258,7 @@ private fun Details(state: HostingUiState, s: HostedSeries, actions: HostingActi
                 )
             }
         }
-        Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(active.fullName), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-                        Text(HostingText.seatsOpen(res, s.openSeats[active.id] ?: 0, s.maxRiders), Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag(HostingTags.Badge), style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                Text(stringResource(R.string.hosting_riders_none), Modifier.testTag(HostingTags.Riders), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        SeriesWeekday.entries.filter { it.id in s.weekdayIds }.forEach { w -> DayRidersCard(w, s, requests, actions) }
         if (day != null) {
             val campusFallback = stringResource(R.string.review_campus_fallback)
             fun campus(l: DraftLeg) = state.campusNames[l.campusPointId] ?: campusFallback
@@ -264,14 +284,90 @@ private fun Details(state: HostingUiState, s: HostedSeries, actions: HostingActi
         if (requests.forSeries.isEmpty()) {
             if (!requests.seriesFailed) Text(stringResource(R.string.hosting_requests_none), Modifier.testTag(HostingTags.Requests), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            requests.forSeries.forEach { r -> RequestRow(r, requests.names, actions.onOpenRequest) }
+            requests.forSeries.forEach { r -> RequestRow(r, s, requests, actions) }
+        }
+    }
+}
+
+/** Progress while a call runs, or the reason the last one was refused. Pinned under the header so a scrolled host still sees it. */
+@Composable
+private fun ActionStatus(requests: HostRequestsUiState, onDismiss: () -> Unit) {
+    if (requests.busy) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(HostingTags.Progress), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Text(stringResource(R.string.host_working), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    requests.errorText?.let { msg ->
+        Surface(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(HostingTags.Error),
+            color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        ) {
+            Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(msg), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer), modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(HostingTags.ErrorDismiss)) { Text(stringResource(R.string.host_dismiss)) }
+            }
+        }
+    }
+}
+
+private fun firstName(p: HostProfile?, unknown: String): String = p?.firstName ?: unknown
+
+/** One weekday: the open-seats badge and each accepted rider from that weekday's roster (US-08). */
+@Composable
+private fun DayRidersCard(w: SeriesWeekday, s: HostedSeries, requests: HostRequestsUiState, actions: HostingActions) {
+    val res = LocalContext.current.resources
+    val riders = HostActionRules.riders(w.id, requests.rosters[w.id].orEmpty(), requests.seriesRequests, requests.names)
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(w.fullName), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
+                    Text(HostingText.seatsOpen(res, s.openSeats[w.id] ?: 0, s.maxRiders), Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag(HostingTags.badge(w)), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            if (riders.isEmpty()) Text(stringResource(R.string.hosting_riders_none), Modifier.testTag(HostingTags.noRiders(w)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            riders.forEach { r -> RiderRow(r, w, requests, actions) }
         }
     }
 }
 
 @Composable
-private fun RequestRow(r: IncomingRequest, names: Map<String, HostProfile?>, onOpen: (String) -> Unit) {
+private fun RiderRow(r: RosterRider, w: SeriesWeekday, requests: HostRequestsUiState, actions: HostingActions) {
     val res = LocalContext.current.resources
+    val profile = requests.names[r.riderId]
+    val name = HostActionRules.displayName(profile) ?: stringResource(R.string.requests_unknown_rider)
+    val initials = if (profile == null) "?" else name.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
+    val dayShort = stringResource(w.shortName)
+    val removeCd = stringResource(R.string.host_remove_cd, name, stringResource(w.fullName))
+    val profileCd = stringResource(R.string.requests_profile_cd, name)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(Modifier.size(40.dp).clearAndSetSemantics {}, shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(HostActionRules.ridesText(res, r.ridesDays), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            OutlinedButton(
+                onClick = { actions.onOpenRequest(r.riderId) },
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.riderProfile(r.riderId, w)).semantics { contentDescription = profileCd },
+            ) { Text(stringResource(R.string.requests_profile), Modifier.clearAndSetSemantics {}) }
+        }
+        val requestId = r.requestId
+        if (requestId != null) OutlinedButton(
+            onClick = { actions.onAskRemove(requestId, r.riderId, w) }, enabled = !requests.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.remove(r.riderId, w)).semantics { contentDescription = removeCd },
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error), border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        ) { Text(stringResource(R.string.host_remove_from, dayShort), Modifier.clearAndSetSemantics {}) }
+    }
+}
+
+@Composable
+private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostRequestsUiState, actions: HostingActions) {
+    val res = LocalContext.current.resources
+    val names = requests.names
     val name = names[r.riderId]?.let { "${it.firstName} ${it.lastName}" } ?: stringResource(R.string.requests_unknown_rider)
     val days = HostRequestRules.rowDays(res, r)
     val cd = stringResource(R.string.requests_profile_cd, name)
@@ -282,18 +378,74 @@ private fun RequestRow(r: IncomingRequest, names: Map<String, HostProfile?>, onO
         modifier = Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(Modifier.size(40.dp).clearAndSetSemantics {}, shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(Modifier.size(40.dp).clearAndSetSemantics {}, shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
+                    Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(days, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                OutlinedButton(
+                    onClick = { actions.onOpenRequest(r.riderId) },
+                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.request(r.id)).semantics { contentDescription = cd },
+                ) { Text(stringResource(R.string.requests_profile), Modifier.clearAndSetSemantics {}) }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(days, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            HostRequestRules.pendingDays(r).forEach { w ->
+                val full = HostActionRules.isFull(s.openSeats[w.id])
+                val day = stringResource(w.fullName)
+                val acceptCd = stringResource(if (full) R.string.host_accept_full_cd else R.string.host_accept_cd, name, day)
+                val declineCd = stringResource(R.string.host_decline_cd, name, day)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(day, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                    Button(
+                        onClick = { actions.onAccept(r.id, w) }, enabled = !full && !requests.busy,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.accept(r.id, w)).semantics { contentDescription = acceptCd },
+                    ) { Text(stringResource(if (full) R.string.host_full else R.string.host_accept)) }
+                    OutlinedButton(
+                        onClick = { actions.onAskDecline(r.id, r.riderId, w) }, enabled = !requests.busy,
+                        modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.decline(r.id, w)).semantics { contentDescription = declineCd },
+                    ) { Text(stringResource(R.string.host_decline), Modifier.clearAndSetSemantics {}) }
+                }
             }
-            OutlinedButton(
-                onClick = { onOpen(r.riderId) },
-                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.request(r.id)).semantics { contentDescription = cd },
-            ) { Text(stringResource(R.string.requests_profile), Modifier.clearAndSetSemantics {}) }
+        }
+    }
+}
+
+/** The decline or remove confirmation: a scrim and a panel at the bottom (in layout, like Details', so screenshots capture it). */
+@Composable
+private fun ConfirmSheet(c: HostConfirm, requests: HostRequestsUiState, actions: HostingActions) {
+    val unknown = stringResource(R.string.requests_unknown_rider)
+    val first = firstName(requests.names[c.riderId], unknown)
+    val day = stringResource(c.weekday.fullName)
+    val decline = c is HostConfirm.Decline
+    val title = stringResource(if (decline) R.string.host_decline_title else R.string.host_remove_title, first, day)
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = !requests.busy, onClickLabel = stringResource(R.string.details_cancel), onClick = actions.onDismissConfirm).testTag(HostingTags.Scrim).clearAndSetSemantics {})
+        Surface(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag(HostingTags.Sheet).semantics { paneTitle = title },
+            color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(Modifier.navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(
+                    if (decline) stringResource(R.string.host_decline_body, day) else stringResource(R.string.host_remove_body, first, day),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                if (requests.busy) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.host_working), style = MaterialTheme.typography.bodyMedium)
+                }
+                Button(
+                    onClick = actions.onConfirm, enabled = !requests.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetConfirm),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                ) { Text(if (decline) stringResource(R.string.host_decline_confirm, day) else stringResource(R.string.host_remove_from, day)) }
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
+                    Text(if (decline) stringResource(R.string.host_decline_keep) else stringResource(R.string.host_remove_keep, first))
+                }
+            }
         }
     }
 }

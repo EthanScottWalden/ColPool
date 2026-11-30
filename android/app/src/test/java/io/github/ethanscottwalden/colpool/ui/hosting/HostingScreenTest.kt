@@ -72,10 +72,10 @@ class HostingScreenTest {
         composeRule.onNodeWithText("Blue 2017 Honda Fit").assertExists()
         composeRule.onNodeWithText("2 open").assertExists()
         composeRule.onNodeWithText("3 open").assertExists()
-        composeRule.onNodeWithTag(HostingTags.Badge).assertTextContains("2 of 3 seats open")
+        composeRule.onNodeWithTag(HostingTags.badge(SeriesWeekday.Tue)).assertTextContains("2 of 3 seats open")
         composeRule.onNodeWithText("7:30 AM").assertExists()
         composeRule.onNodeWithText("Stop · 5 min · leave 8:06 AM").assertExists()
-        composeRule.onNodeWithText("No riders yet").assertExists()
+        composeRule.onNodeWithTag(HostingTags.noRiders(SeriesWeekday.Tue)).assertExists()
         composeRule.onNodeWithText("No requests yet.").performScrollTo().assertIsDisplayed()
     }
 

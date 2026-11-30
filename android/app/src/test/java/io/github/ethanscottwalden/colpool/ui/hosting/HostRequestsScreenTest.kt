@@ -49,10 +49,11 @@ class HostRequestsScreenTest {
         composeRule.onNodeWithText("No requests yet.").assertDoesNotExist()
     }
 
-    @Test fun declinedAndUnknownStatusesAreShown() {
-        val r = HostRequestsTestData.request("a", riderId = "maya", days = arrayOf("tue" to "pending", "wed" to "declined", "fri" to "on-hold"))
+    @Test fun knownStatusesAreShownAndUnknownOnesHidden() {
+        val r = HostRequestsTestData.request("a", riderId = "maya", days = arrayOf("tue" to "pending", "wed" to "declined", "thu" to "removed", "fri" to "on-hold"))
         details(HostRequestsUiState(forSeries = listOf(r), names = HostRequestsTestData.NAMES))
-        composeRule.onNodeWithText("Tue · pending, Wed · declined, Fri · on-hold").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Tue · pending, Wed · declined, Thu · removed").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("on-hold", substring = true).assertCountEquals(0)
     }
 
     @Test fun emptyState() {
@@ -82,10 +83,11 @@ class HostRequestsScreenTest {
         composeRule.onNodeWithTag(HostingTags.RequestsFailed).assertExists()
     }
 
-    @Test fun noAcceptOrDeclineButtons() {
+    @Test fun onlyPendingDaysGetAcceptAndDecline() {
         details(withMixed())
-        composeRule.onNodeWithText("Accept").assertDoesNotExist()
-        composeRule.onNodeWithText("Decline").assertDoesNotExist()
+        composeRule.onNodeWithTag(HostingTags.accept("s1_maya", SeriesWeekday.Tue)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(HostingTags.decline("s1_maya", SeriesWeekday.Tue)).assertExists()
+        composeRule.onNodeWithTag(HostingTags.accept("s1_maya", SeriesWeekday.Thu)).assertDoesNotExist()
     }
 
     @Test fun tappingProfileOpensTheRequester() {
