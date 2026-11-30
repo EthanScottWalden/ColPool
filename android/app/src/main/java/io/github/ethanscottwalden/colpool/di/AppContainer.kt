@@ -64,6 +64,6 @@ class AppContainer(private val appContext: Context) {
     val preferenceStore: PreferenceStore by lazy { SharedPreferencesPreferenceStore(appContext) }
     val seriesBackend: SeriesBackend by lazy { FirebaseSeriesBackend(firestore, functions) { auth.currentUser?.uid } }
     val requestBackend: RequestBackend by lazy { FirebaseRequestBackend(firestore, functions) { auth.currentUser?.uid } }
-    val hostRequestsBackend: HostRequestsBackend by lazy { FirebaseHostRequestsBackend(firestore) { auth.currentUser?.uid } }
+    val hostRequestsBackend: HostRequestsBackend by lazy { FirebaseHostRequestsBackend(firestore, functions) { auth.currentUser?.uid } }
     val notificationsBackend: NotificationsBackend by lazy { FirebaseNotificationsBackend(firestore) { auth.currentUser?.uid } }
 }

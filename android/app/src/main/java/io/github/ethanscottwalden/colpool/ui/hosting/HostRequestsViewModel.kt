@@ -1,12 +1,15 @@
 package io.github.ethanscottwalden.colpool.ui.hosting
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ethanscottwalden.colpool.data.model.ProfileOptions
+import io.github.ethanscottwalden.colpool.data.requests.HostActionResult
 import io.github.ethanscottwalden.colpool.data.requests.HostProfile
 import io.github.ethanscottwalden.colpool.data.requests.HostRequestsBackend
 import io.github.ethanscottwalden.colpool.data.requests.IncomingRequest
 import io.github.ethanscottwalden.colpool.data.requests.RequestsUpdate
+import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,11 +21,31 @@ import kotlinx.coroutines.launch
 /** A requester's profile as the host sees it. [profile] is null when it can't be read. */
 data class RequesterProfileState(val riderId: String, val profile: HostProfile? = null, val loaded: Boolean = false)
 
+/** A host action waiting for the host's confirmation sheet. */
+sealed interface HostConfirm {
+    val requestId: String
+    val riderId: String
+    val weekday: SeriesWeekday
+
+    data class Decline(override val requestId: String, override val riderId: String, override val weekday: SeriesWeekday) : HostConfirm
+    data class Remove(override val requestId: String, override val riderId: String, override val weekday: SeriesWeekday) : HostConfirm
+}
+
 data class HostRequestsUiState(
     /** Every request on the host's series (for the Hosting tab badge). */
     val all: List<IncomingRequest> = emptyList(),
     /** The open series' requests, oldest first, with at least one pending day. */
     val forSeries: List<IncomingRequest> = emptyList(),
+    /** Every request on the open series, with any day statuses (for the rosters' "Rides" text and ordering). */
+    val seriesRequests: List<IncomingRequest> = emptyList(),
+    /** Weekday id to the rider ids on that weekday's roster (what the backend last said). */
+    val rosters: Map<String, List<String>> = emptyMap(),
+    /** A callable is running: every action is disabled until it ends. */
+    val busy: Boolean = false,
+    /** The sheet that asks the host to confirm a decline or a removal. */
+    val confirm: HostConfirm? = null,
+    /** The message for the last refused action, until it is dismissed. */
+    @StringRes val errorText: Int? = null,
     val seriesLoaded: Boolean = false,
     /** The series listener failed; [forSeries] is the last good list, if any. */
     val seriesFailed: Boolean = false,
@@ -35,7 +58,7 @@ data class HostRequestsUiState(
     override fun toString(): String = "HostRequestsUiState(redacted)"
 }
 
-/** The host's incoming requests (US-07) and requester profiles (RC-01). Read-only: accept and decline are #43. */
+/** The host's incoming requests (US-07) and requester profiles (RC-01). The host actions (accept, decline, remove) are callables; the live listeners show their result (#43). */
 class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewModel() {
     private val _state = MutableStateFlow(HostRequestsUiState())
     val state: StateFlow<HostRequestsUiState> = _state.asStateFlow()
@@ -45,6 +68,8 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
     private val inFlight = mutableSetOf<String>()
     private val readJobs = mutableSetOf<Job>()
     private var profileJob: Job? = null
+    private val rosterJobs = mutableMapOf<String, Job>()
+    private var actionJob: Job? = null
 
     /** Starts the all-requests listener (once) used for the badge. */
     fun start() {
@@ -73,8 +98,9 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
                     when (u) {
                         is RequestsUpdate.Loaded -> {
                             val list = HostRequestRules.listed(u.requests, seriesId)
-                            _state.update { it.copy(forSeries = list, seriesLoaded = true, seriesFailed = false) }
-                            loadNames(list)
+                            _state.update { it.copy(forSeries = list, seriesRequests = u.requests.filter { r -> r.seriesId == seriesId }, seriesLoaded = true, seriesFailed = false) }
+                            loadNames(list.map { it.riderId })
+                            syncRosters(seriesId, u.requests)
                         }
                         RequestsUpdate.Failed -> _state.update { it.copy(seriesLoaded = true, seriesFailed = true) }
                     }
@@ -96,16 +122,83 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
         openSeries(id)
     }
 
+    /** Accepts one pending day. The listeners show the result. */
+    fun accept(requestId: String, weekday: SeriesWeekday) = perform { backend.decideDay(requestId, weekday.id, true) }
+
+    fun askDecline(requestId: String, riderId: String, weekday: SeriesWeekday) = _state.update { if (it.busy) it else it.copy(confirm = HostConfirm.Decline(requestId, riderId, weekday), errorText = null) }
+
+    fun askRemove(requestId: String, riderId: String, weekday: SeriesWeekday) = _state.update { if (it.busy) it else it.copy(confirm = HostConfirm.Remove(requestId, riderId, weekday), errorText = null) }
+
+    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null) }
+
+    fun dismissError() = _state.update { it.copy(errorText = null) }
+
+    /** Runs the confirmed decline or removal. */
+    fun confirm() {
+        val c = _state.value.confirm ?: return
+        perform {
+            when (c) {
+                is HostConfirm.Decline -> backend.decideDay(c.requestId, c.weekday.id, false)
+                is HostConfirm.Remove -> backend.removeRiderDay(c.requestId, c.weekday.id)
+            }
+        }
+    }
+
+    /** One call at a time: a second tap while one runs does nothing. */
+    private fun perform(call: suspend () -> HostActionResult) {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, errorText = null) }
+        actionJob = viewModelScope.launch {
+            val result = try {
+                call()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                HostActionResult.Failed(null)
+            }
+            _state.update { it.copy(busy = false, confirm = null, errorText = (result as? HostActionResult.Failed)?.let { f -> HostActionRules.errorText(f.reason) }) }
+        }
+    }
+
     fun closeSeries() {
+        rosterJobs.values.forEach { it.cancel() }
+        rosterJobs.clear()
+        actionJob?.cancel()
         seriesJob?.cancel()
         seriesJob = null
         openedSeriesId = null
-        _state.update { it.copy(forSeries = emptyList(), seriesLoaded = false, seriesFailed = false, opened = null) }
+        _state.update { it.copy(forSeries = emptyList(), seriesRequests = emptyList(), rosters = emptyMap(), busy = false, confirm = null, errorText = null, seriesLoaded = false, seriesFailed = false, opened = null) }
+    }
+
+    /**
+     * Listens to the roster of each weekday that has an accepted rider. A roster that can't be read ends its listener
+     * (no roster doc yet); the next requests update tries again, which also picks up a roster the first accept creates.
+     */
+    private fun syncRosters(seriesId: String, requests: List<IncomingRequest>) {
+        val weekdays = requests.filter { it.seriesId == seriesId }.flatMap { r -> r.days.filter { HostRequestRules.status(it.status) == DayStatus.Accepted }.map { it.weekdayId } }.toSet()
+        weekdays.filter { SeriesWeekday.fromId(it) != null && rosterJobs[it]?.isActive != true }.forEach { wd ->
+            rosterJobs[wd] = viewModelScope.launch {
+                try {
+                    backend.observeRoster(seriesId, wd).collect { ids ->
+                        if (ids != null) {
+                            _state.update { it.copy(rosters = it.rosters + (wd to ids)) }
+                            loadNames(ids)
+                        } else {
+                            _state.update { it.copy(rosters = it.rosters - wd) }
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _state.update { it.copy(rosters = it.rosters - wd) }
+                }
+            }
+        }
     }
 
     /** Reads names not read yet. A failed read is not kept, so the next update tries again. */
-    private fun loadNames(list: List<IncomingRequest>) {
-        list.map { it.riderId }.filter { _state.value.names[it] == null && inFlight.add(it) }.forEach { rider ->
+    private fun loadNames(riderIds: List<String>) {
+        riderIds.filter { _state.value.names[it] == null && inFlight.add(it) }.forEach { rider ->
             val job = viewModelScope.launch {
                 try {
                     backend.loadRequesterProfile(rider)?.let { p -> _state.update { it.copy(names = it.names + (rider to p)) } }
@@ -146,6 +239,9 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
     fun reset() {
         allJob?.cancel()
         seriesJob?.cancel()
+        rosterJobs.values.forEach { it.cancel() }
+        rosterJobs.clear()
+        actionJob?.cancel()
         allJob = null
         seriesJob = null
         openedSeriesId = null
