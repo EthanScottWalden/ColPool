@@ -82,9 +82,13 @@ object HostRequestsTestData {
     val NAMES: Map<String, HostProfile?> = mapOf("maya" to MAYA, "jordan" to JORDAN)
 }
 
-/** Host-action sample state: the sample series has Tue 2 open and Thu 3 open; these tests set Thu to full where it matters. */
+/** Host-action sample state. Seat counts match the rosters so screenshots read consistently. */
 object HostActionsTestData {
-    val SERIES = HostingTestData.series("s1", HostingTestData.doc(open = mapOf("tue" to 2, "thu" to 0)))
+    /** Pending view: Tuesday has no riders yet (3 of 3 open); Thursday is full (Maya, Grace, Priya). */
+    val SERIES = HostingTestData.series("s1", HostingTestData.doc(open = mapOf("tue" to 3, "thu" to 0)))
+
+    /** Riders view: two riders on each day, so one seat open on each. */
+    val RIDERS_SERIES = HostingTestData.series("s1", HostingTestData.doc(open = mapOf("tue" to 1, "thu" to 1)))
 
     private val names = HostRequestsTestData.NAMES + ("grace" to HostRequestsTestData.GRACE) + ("priya" to HostRequestsTestData.PRIYA)
 
