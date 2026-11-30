@@ -93,7 +93,16 @@ object HostActionsTestData {
         HostRequestsTestData.request("b", riderId = "jordan", created = 2_000, days = arrayOf("tue" to "pending", "thu" to "pending")),
     )
 
-    fun pending() = HostRequestsUiState(forSeries = requests, seriesRequests = requests, seriesLoaded = true, names = names)
+    /** Thursday is full: its three seats are held by Maya, Grace and Priya. */
+    private val thuRiders = listOf(
+        HostRequestsTestData.request("g", riderId = "grace", created = 1_500, days = arrayOf("thu" to "accepted")),
+        HostRequestsTestData.request("p", riderId = "priya", created = 1_800, days = arrayOf("thu" to "accepted")),
+    )
+
+    fun pending() = HostRequestsUiState(
+        forSeries = requests, seriesRequests = requests + thuRiders, seriesLoaded = true, names = names,
+        rosters = mapOf("thu" to listOf("maya", "grace", "priya")),
+    )
 
     private val riderRequests = listOf(
         HostRequestsTestData.request("g", riderId = "grace", created = 1_000, days = arrayOf("tue" to "accepted", "thu" to "accepted")),

@@ -1,6 +1,7 @@
 package io.github.ethanscottwalden.colpool.ui.hosting
 
 import android.app.Application
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -47,6 +48,7 @@ class HostActionsScreenTest {
         show(HostActionsTestData.pending(), HostingActions())
         composeRule.onNodeWithTag(HostingTags.accept("s1_jordan", SeriesWeekday.Thu)).performScrollTo().assertIsNotEnabled().assertTextEquals("Full")
         composeRule.onNodeWithTag(HostingTags.decline("s1_jordan", SeriesWeekday.Thu)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag(HostingTags.accept("s1_jordan", SeriesWeekday.Thu)).assertContentDescriptionEquals("Accept Jordan Reyes for Thursday (full)")
         composeRule.onNodeWithTag(HostingTags.accept("s1_jordan", SeriesWeekday.Tue)).assertTextEquals("Accept")
     }
 

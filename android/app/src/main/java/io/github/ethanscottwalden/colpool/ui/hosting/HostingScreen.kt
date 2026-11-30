@@ -305,7 +305,7 @@ private fun ActionStatus(requests: HostRequestsUiState, onDismiss: () -> Unit) {
         ) {
             Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(msg), Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-                TextButton(onClick = onDismiss, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(HostingTags.ErrorDismiss)) { Text(stringResource(R.string.host_dismiss)) }
+                TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onErrorContainer), modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(HostingTags.ErrorDismiss)) { Text(stringResource(R.string.host_dismiss)) }
             }
         }
     }
@@ -395,7 +395,7 @@ private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostReques
             HostRequestRules.pendingDays(r).forEach { w ->
                 val full = HostActionRules.isFull(s.openSeats[w.id])
                 val day = stringResource(w.fullName)
-                val acceptCd = stringResource(R.string.host_accept_cd, name, day)
+                val acceptCd = stringResource(if (full) R.string.host_accept_full_cd else R.string.host_accept_cd, name, day)
                 val declineCd = stringResource(R.string.host_decline_cd, name, day)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(day, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)

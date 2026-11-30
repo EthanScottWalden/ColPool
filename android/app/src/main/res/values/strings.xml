@@ -228,6 +228,7 @@
     <string name="host_full">Full</string>
     <string name="host_decline">Decline</string>
     <string name="host_accept_cd">Accept %1$s for %2$s</string>
+    <string name="host_accept_full_cd">Accept %1$s for %2$s (full)</string>
     <string name="host_decline_cd">Decline %1$s for %2$s</string>
     <string name="host_decline_title">Decline %1$s for %2$s?</string>
     <string name="host_decline_body">They can’t request %1$s again.</string>
