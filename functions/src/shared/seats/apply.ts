@@ -14,7 +14,7 @@ export function countSeatWrites(plan: SeatPlan): number {
     new Set(plan.requestDays.map((p) => p.requestId)).size +
     plan.schedule.length +
     plan.roster.length +
-    countAccessWrites(plan.access) +
+    countAccessWrites(plan.access, plan.hostedDrops) +
     plan.notifications.length
   );
 }
@@ -33,6 +33,10 @@ export function applySeatPlan(tx: Transaction, db: Firestore, plan: SeatPlan): n
     const s = plan.series;
     const fields: Record<string, unknown> = { openWeekdays: s.openWeekdays };
     for (const [wd, n] of Object.entries(s.openSeats)) fields[`openSeats.${wd}`] = n;
+    if (s.close) {
+      fields["status"] = s.close === "cancel" ? "cancelled" : "ended";
+      fields[s.close === "cancel" ? "cancelledAt" : "endedAt"] = FieldValue.serverTimestamp();
+    }
     tx.update(db.collection(COLLECTIONS.series).doc(s.seriesId), fields);
   }
   // Dotted paths, so a later status keeps the earlier timestamps (acceptedAt stays after a leave).
@@ -59,7 +63,7 @@ export function applySeatPlan(tx: Transaction, db: Firestore, plan: SeatPlan): n
     for (const key of s.remove) entries[key] = FieldValue.delete();
     tx.set(db.collection(COLLECTIONS.schedules).doc(s.uid), { entries }, { merge: true });
   }
-  applyAccessDeltas(tx, db, plan.access);
+  applyAccessDeltas(tx, db, plan.access, plan.hostedDrops);
   for (const n of plan.notifications) writeNotification(tx, db, n.recipientUid, n.event);
   return writes;
 }

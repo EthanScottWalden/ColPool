@@ -9,7 +9,7 @@ import type { PacificDate, ProfileDoc, RosterDoc, ScheduleEntry } from "../schem
 import type { Weekday } from "../schema/weekday.ts";
 import { hasTripsLeft, pacificDateOf } from "../time/pacific.ts";
 import { conflictingWeekdays, type WeekdaySpan } from "../validation/conflicts.ts";
-import { symmetricDeltas, type AccessDelta } from "../access/index.ts";
+import { symmetricDeltas, type AccessDelta, type HostedDrop } from "../access/index.ts";
 import type { NotificationEvent } from "../notifications/types.ts";
 
 export type SeatKind = "accept" | "decline" | "exit";
@@ -94,11 +94,19 @@ export interface RequestDayPatch {
 
 export interface SeatPlan {
   /** New seat counts for the weekdays that changed, and the recomputed open weekdays. */
-  series: { seriesId: string; openSeats: Partial<Record<Weekday, number>>; openWeekdays: Weekday[] } | null;
+  series: {
+    seriesId: string;
+    openSeats: Partial<Record<Weekday, number>>;
+    openWeekdays: Weekday[];
+    /** Close step (ADR 0015): also sets `status` and `cancelledAt` / `endedAt` (server time). */
+    close?: CloseKind;
+  } | null;
   requestDays: RequestDayPatch[];
   schedule: { uid: string; set: Record<string, ScheduleEntry>; remove: string[] }[];
   roster: { op: "add" | "remove"; seriesId: string; weekday: Weekday; hostId: string; riderId: string; current: RosterDoc | null }[];
   access: AccessDelta[];
+  /** Close step: hosts whose `activeHostedSeries[seriesId]` is dropped (RC-01 case 1). */
+  hostedDrops: HostedDrop[];
   /** Accept, decline and remove go to the rider; leave and withdraw go to the host (US-15). */
   notifications: { recipientUid: string; event: NotificationEvent }[];
 }
@@ -139,7 +147,7 @@ export function pendingConflictEntries(
 // ---------- plan builder ----------
 
 class Builder {
-  readonly plan: SeatPlan = { series: null, requestDays: [], schedule: [], roster: [], access: [], notifications: [] };
+  readonly plan: SeatPlan = { series: null, requestDays: [], schedule: [], roster: [], access: [], hostedDrops: [], notifications: [] };
   private readonly patches = new Map<string, RequestDayPatch[]>();
 
   patch(p: RequestDayPatch): void {
@@ -333,5 +341,127 @@ export function planLeave(ctx: SeatContext): SeatPlan {
     b.plan.notifications.push({ recipientUid: host, event: { type: "request_withdrawn", ...base, ...dayField(withdrawn) } });
   }
   finishExit(b, ctx, seats);
+  return b.plan;
+}
+
+// ---------- close step (cancel and end; ADR 0015, under the ADR 0013 ruling of 2026-11-30) ----------
+
+export type CloseKind = "cancel" | "end";
+
+/** Everything read to close one series. Built by `loadClose`. */
+export interface CloseContext {
+  seriesId: string;
+  series: SeriesDoc;
+  hostProfile: ProfileDoc;
+  /** Every request of the series, whatever its day statuses. */
+  requests: SeatRequestRef[];
+  /** One roster per series weekday (null when it does not exist). */
+  rosters: Partial<Record<Weekday, RosterDoc | null>>;
+}
+
+/**
+ * What a follow-up chunk of a staged close reads: the requests of this chunk only, the schedule
+ * docs of the people in it, and who already has the close notification. Built by `loadCloseChunk`.
+ */
+export interface CloseChunkContext {
+  seriesId: string;
+  series: SeriesDoc;
+  hostProfile: ProfileDoc;
+  includeHost: boolean;
+  requests: SeatRequestRef[];
+  /** uid -> that person's schedule entries (host included when `includeHost`). */
+  schedules: Record<string, Record<string, ScheduleEntry>>;
+  /** Uids that already have this series' cancelled/ended notification. */
+  notified: ReadonlySet<string>;
+}
+
+/** The notification a close sends to a rider, or to the host (end only). */
+export function closeEvent(
+  seriesId: string, series: SeriesDoc, hostProfile: ProfileDoc, kind: CloseKind, audience: "host" | "rider",
+): NotificationEvent {
+  const shown = display(hostProfile, series);
+  return kind === "cancel"
+    ? { type: "series_cancelled", seriesId, series: shown }
+    : { type: "series_ended", seriesId, series: shown, audience, endDate: series.endDate };
+}
+
+const isLive = (s: string | undefined) => s === "pending" || s === "accepted";
+
+interface Known { schedule?: Record<string, ScheduleEntry>; notified?: boolean }
+
+/** Series patch, every `req:` and `co:` drop and the host's `activeHostedSeries` drop: the part that ends access. */
+function closeAtomicPart(b: Builder, ctx: CloseContext, kind: CloseKind): void {
+  const { seriesId, series } = ctx;
+  b.plan.series = { seriesId, openSeats: {}, openWeekdays: [], close: kind };
+  // Unconditional: accepted days stay accepted (ADR 0012), so `dropReqIfDone` would keep access.
+  for (const r of ctx.requests) {
+    b.plan.access.push(...symmetricDeltas(r.request.riderId, series.hostId, reqReason(seriesId), "drop"));
+  }
+  for (const wd of series.weekdays) {
+    const ids = ctx.rosters[wd]?.riderIds ?? [];
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        b.plan.access.push(...symmetricDeltas(ids[i] as string, ids[j] as string, coReason(seriesId, wd), "drop"));
+      }
+    }
+  }
+  b.plan.hostedDrops.push({ hostId: series.hostId, seriesId });
+}
+
+/** Pending days declined, entries deleted and one notice for a rider with a pending or accepted day. */
+function closeRiderUnit(
+  b: Builder, c: { seriesId: string; series: SeriesDoc; hostProfile: ProfileDoc }, kind: CloseKind, ref: SeatRequestRef, known?: Known,
+): void {
+  const live = (Object.entries(ref.request.days ?? {}) as [Weekday, { status?: string }][]).filter(([, d]) => isLive(d?.status));
+  if (live.length === 0) return;
+  const riderId = ref.request.riderId;
+  for (const [wd, d] of live) {
+    if (d.status === "pending") {
+      b.patch({ requestId: ref.requestId, weekday: wd, status: "declined", declineReason: kind === "cancel" ? "series-cancelled" : "series-ended" });
+    }
+  }
+  const keys = live.map(([wd]) => scheduleEntryKey(c.seriesId, wd)).filter((k) => !known?.schedule || k in known.schedule);
+  if (keys.length > 0) b.scheduleFor(riderId).remove.push(...keys);
+  if (!known?.notified) {
+    b.plan.notifications.push({ recipientUid: riderId, event: closeEvent(c.seriesId, c.series, c.hostProfile, kind, "rider") });
+  }
+}
+
+/** The host's hosting entries, and on end the host's own notice (cancel tells the host nothing). */
+function closeHostUnit(b: Builder, c: { seriesId: string; series: SeriesDoc; hostProfile: ProfileDoc }, kind: CloseKind, known?: Known): void {
+  const keys = c.series.weekdays.map((wd) => scheduleEntryKey(c.seriesId, wd)).filter((k) => !known?.schedule || k in known.schedule);
+  if (keys.length > 0) b.scheduleFor(c.series.hostId).remove.push(...keys);
+  if (kind === "end" && !known?.notified) {
+    b.plan.notifications.push({ recipientUid: c.series.hostId, event: closeEvent(c.seriesId, c.series, c.hostProfile, kind, "host") });
+  }
+}
+
+/** The whole close as one plan. A series that is not active gets an empty plan, so closing twice is a no-op. */
+export function planCloseSeries(ctx: CloseContext, kind: CloseKind): SeatPlan {
+  const b = new Builder();
+  if (ctx.series.status !== "active") return b.plan;
+  closeAtomicPart(b, ctx, kind);
+  closeHostUnit(b, ctx, kind);
+  for (const r of ctx.requests) closeRiderUnit(b, ctx, kind, r);
+  return b.plan;
+}
+
+/** Staged close, transaction 1: only what ends access. Empty for a series that is not active. */
+export function planCloseAtomic(ctx: CloseContext, kind: CloseKind): SeatPlan {
+  const b = new Builder();
+  if (ctx.series.status === "active") closeAtomicPart(b, ctx, kind);
+  return b.plan;
+}
+
+/** Staged close, one follow-up chunk. Plans only what a re-read shows is still missing. */
+export function planCloseChunk(ctx: CloseChunkContext, kind: CloseKind): SeatPlan {
+  const b = new Builder();
+  if (ctx.includeHost) {
+    closeHostUnit(b, ctx, kind, { schedule: ctx.schedules[ctx.series.hostId] ?? {}, notified: ctx.notified.has(ctx.series.hostId) });
+  }
+  for (const r of ctx.requests) {
+    const uid = r.request.riderId;
+    closeRiderUnit(b, ctx, kind, r, { schedule: ctx.schedules[uid] ?? {}, notified: ctx.notified.has(uid) });
+  }
   return b.plan;
 }
