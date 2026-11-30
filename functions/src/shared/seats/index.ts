@@ -1,5 +1,5 @@
 // The one seat-update path (ADR 0013, contract inside #40). Accept, decline and (later) remove,
-// leave, cancel and end all go through: `loadSeatContext` (every read) -> a pure planner ->
+// leave, withdraw, cancel and end all go through: `loadSeatContext` (every read) -> a pure planner ->
 // `applySeatPlan` (every write). Changes only through a contract Issue.
 
 export { loadSeatContext, type LoadSeatOptions } from "./load.ts";
@@ -7,7 +7,8 @@ export { applySeatPlan, countSeatWrites } from "./apply.ts";
 export {
   planAccept,
   planDecline,
-  planRelease,
+  planRemove,
+  planLeave,
   scheduleConflicts,
   pendingConflictEntries,
   SeatRefusal,

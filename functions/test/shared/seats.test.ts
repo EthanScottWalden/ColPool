@@ -5,7 +5,8 @@ import {
   pendingConflictEntries,
   planAccept,
   planDecline,
-  planRelease,
+  planLeave,
+  planRemove,
   SeatRefusal,
   type ConflictTarget,
   type SeatContext,
@@ -23,6 +24,7 @@ const HOST = "host-1";
 const RIDER = "rider-1";
 const ts = (d: Date) => ({ seconds: Math.floor(d.getTime() / 1000), nanoseconds: 0, toDate: () => d });
 const NOW = new Date("2026-11-23T20:00:00Z");
+const RIDER_PROFILE = { firstName: "Ryder", lastName: "Person" } as never;
 const HOST_PROFILE = { firstName: "Hosty", lastName: "Person" } as never;
 
 function series(o: Partial<SeriesDoc> & { id?: string; last?: Partial<Record<Weekday, Date>> } = {}): SeriesDoc {
@@ -47,19 +49,21 @@ const entry = (seriesId: string, weekday: Weekday, state: ScheduleEntry["state"]
 const key = (e: ScheduleEntry) => scheduleEntryKey(e.seriesId, e.weekday);
 
 function ctx(o: Partial<SeatContext> & { kind?: SeatContext["kind"]; weekday?: Weekday } = {}): SeatContext {
+  const { exitDays, rosters, riderProfile } = o;
   const s = o.series ?? series();
   return {
     kind: o.kind ?? "accept", requestId: `${SID}_${RIDER}`, weekday: o.weekday ?? "mon", seriesId: SID,
     request: o.request ?? request(SID, RIDER, { mon: "pending", wed: "pending" }), series: s,
     schedule: o.schedule ?? {}, hostProfile: HOST_PROFILE, roster: o.roster ?? null,
     fullCandidates: o.fullCandidates ?? [], conflictTargets: o.conflictTargets ?? [],
+    exitDays: exitDays ?? [], rosters: rosters ?? {}, riderProfile: riderProfile === undefined ? RIDER_PROFILE : riderProfile,
   };
 }
 
 describe("planAccept", () => {
   it("takes one seat, leaves other weekdays alone, and tells only the rider", () => {
     const plan = planAccept(ctx(), NOW);
-    assert.deepEqual(plan.series, { seriesId: SID, weekday: "mon", openSeats: 1, openWeekdays: ["mon", "wed"] });
+    assert.deepEqual(plan.series, { seriesId: SID, openSeats: { mon: 1 }, openWeekdays: ["mon", "wed"] });
     assert.deepEqual(plan.requestDays, [{ requestId: `${SID}_${RIDER}`, weekday: "mon", status: "accepted" }]);
     assert.deepEqual(plan.schedule, [{
       uid: RIDER, remove: [], set: { [scheduleEntryKey(SID, "mon")]: entry(SID, "mon", "accepted", "2026-11-16", "2026-12-18") },
@@ -87,7 +91,7 @@ describe("planAccept", () => {
     const plan = planAccept(ctx({
       series: series({ openSeats: { mon: 1, wed: 2 } }), fullCandidates: [other, other2],
     }), NOW);
-    assert.deepEqual(plan.series, { seriesId: SID, weekday: "mon", openSeats: 0, openWeekdays: ["wed"] });
+    assert.deepEqual(plan.series, { seriesId: SID, openSeats: { mon: 0 }, openWeekdays: ["wed"] });
     assert.deepEqual(plan.requestDays.slice(1), [
       { requestId: other.requestId, weekday: "mon", status: "declined", declineReason: "full" },
       { requestId: other2.requestId, weekday: "mon", status: "declined", declineReason: "full" },
@@ -198,7 +202,7 @@ describe("planAccept time boundaries", () => {
   });
 });
 
-describe("planDecline and planRelease", () => {
+describe("planDecline", () => {
   it("declines one weekday, keeps seats, and drops req: access only when nothing is live", () => {
     const both = planDecline(ctx({ kind: "decline" }));
     assert.equal(both.series, null);
@@ -213,16 +217,75 @@ describe("planDecline and planRelease", () => {
     const withAccepted = planDecline(ctx({ kind: "decline", request: request(SID, RIDER, { mon: "pending", wed: "accepted" }) }));
     assert.deepEqual(withAccepted.access, []);
   });
+});
 
-  it("release frees the seat and removes the roster entry; refuses a day that is not accepted", () => {
-    const c = ctx({
-      kind: "release", series: series({ openSeats: { mon: 0, wed: 2 } }), request: request(SID, RIDER, { mon: "accepted" }),
-      roster: { hostId: HOST, riderIds: [RIDER, "r2"] },
+describe("planRemove, planLeave and withdraw", () => {
+  const co = (d: Weekday) => coReason(SID, d);
+  const exit = (days: Record<string, RequestDayState["status"]>, exitDays: Weekday[], rosters: SeatContext["rosters"] = {}, extra: Partial<SeatContext> = {}) =>
+    ctx({ kind: "exit", series: series({ openSeats: { mon: 0, wed: 2 } }), request: request(SID, RIDER, days), exitDays, rosters, ...extra });
+
+  it("remove reopens a full weekday, drops co: both ways and the rider's own roster entry, and tells only the rider", () => {
+    const plan = planRemove(exit({ mon: "accepted", wed: "pending" }, ["mon"], { mon: { hostId: HOST, riderIds: [RIDER, "r2", "r3"] } }));
+    assert.deepEqual(plan.series, { seriesId: SID, openSeats: { mon: 1 }, openWeekdays: ["mon", "wed"] });
+    assert.deepEqual(plan.requestDays, [{ requestId: `${SID}_${RIDER}`, weekday: "mon", status: "removed" }]);
+    assert.deepEqual(plan.schedule, [{ uid: RIDER, set: {}, remove: [scheduleEntryKey(SID, "mon")] }]);
+    assert.deepEqual(plan.roster.map((r) => [r.op, r.riderId]), [["remove", RIDER]]);
+    assert.deepEqual(plan.access.map((d) => [d.ownerId, d.viewerId, d.reason, d.op]), [
+      [RIDER, "r2", co("mon"), "drop"], ["r2", RIDER, co("mon"), "drop"], [RIDER, "r3", co("mon"), "drop"], ["r3", RIDER, co("mon"), "drop"],
+    ]);
+    assert.deepEqual(plan.notifications.map((n) => [n.recipientUid, n.event.type]), [[RIDER, "rider_removed"]]);
+  });
+
+  it("remove drops req: only when no day stays live; refuses a day that is not accepted", () => {
+    const last = planRemove(exit({ mon: "accepted", wed: "left" }, ["mon"], { mon: { hostId: HOST, riderIds: [RIDER] } }));
+    assert.deepEqual(last.access.map((d) => [d.ownerId, d.viewerId, d.reason, d.op]), [[RIDER, HOST, reqReason(SID), "drop"], [HOST, RIDER, reqReason(SID), "drop"]]);
+    assert.throws(() => planRemove(exit({ mon: "pending" }, ["mon"])), (e: SeatRefusal) => e.reason === "day-not-accepted");
+    assert.throws(() => planRemove(exit({ mon: "removed" }, ["mon"])), (e: SeatRefusal) => e.reason === "day-not-accepted");
+  });
+
+  it("leave after the last departure of a daylight-saving week is not refused (no cutoff)", () => {
+    // 2026-11-01 is the fall-back Sunday; the last Monday trip departed hours ago.
+    const fixed = new Date("2026-11-02T20:00:00Z");
+    const c = exit({ mon: "accepted" }, ["mon"], { mon: { hostId: HOST, riderIds: [RIDER] } }, {
+      series: series({ openSeats: { mon: 1, wed: 2 }, startDate: "2026-10-26", endDate: "2026-11-09", last: { mon: new Date("2026-11-02T16:00:00Z") } }),
     });
-    const plan = planRelease(c);
-    assert.deepEqual(plan.series, { seriesId: SID, weekday: "mon", openSeats: 1, openWeekdays: ["mon", "wed"] });
-    assert.deepEqual(plan.requestDays, [{ requestId: `${SID}_${RIDER}`, weekday: "mon", status: "left" }]);
-    assert.equal(plan.roster[0]?.op, "remove");
-    assert.throws(() => planRelease(ctx({ kind: "release" })), (e: SeatRefusal) => e.reason === "day-not-accepted");
+    assert.ok(fixed.getTime() > new Date("2026-11-02T16:00:00Z").getTime());
+    assert.deepEqual(planLeave(c).series?.openSeats, { mon: 2 });
+  });
+
+  it("leave and withdraw mix: seat only for the left day, one host notification per kind listing the days", () => {
+    const c = exit({ mon: "accepted", wed: "pending", fri: "pending" }, ["mon", "wed", "fri"], { mon: { hostId: HOST, riderIds: [RIDER, "r2"] } }, {
+      series: series({ weekdays: ["mon", "wed", "fri"], openSeats: { mon: 1, wed: 2, fri: 2 } }),
+    });
+    const plan = planLeave(c);
+    assert.deepEqual(plan.series?.openSeats, { mon: 2 });
+    assert.deepEqual(plan.requestDays.map((p) => [p.weekday, p.status]), [["mon", "left"], ["wed", "withdrawn"], ["fri", "withdrawn"]]);
+    assert.deepEqual(plan.roster.map((r) => r.weekday), ["mon"]);
+    assert.deepEqual(plan.access.map((d) => d.reason), [co("mon"), co("mon"), reqReason(SID), reqReason(SID)]);
+    assert.deepEqual(plan.notifications.map((n) => [n.recipientUid, n.event.type, (n.event as { weekday?: string }).weekday, (n.event as { weekdays?: string[] }).weekdays]), [
+      [HOST, "rider_left", "mon", undefined], [HOST, "request_withdrawn", undefined, ["wed", "fri"]],
+    ]);
+  });
+
+  it("withdraw alone touches no seat, roster or co: access; refuses a missing rider profile", () => {
+    const plan = planLeave(exit({ mon: "pending", wed: "accepted" }, ["mon"]));
+    assert.equal(plan.series, null);
+    assert.deepEqual(plan.roster, []);
+    assert.deepEqual(plan.access, []);
+    assert.throws(() => planLeave(exit({ mon: "pending" }, ["mon"], {}, { riderProfile: null })), /rider profile/);
+    assert.throws(() => planLeave(exit({ mon: "declined" }, ["mon"])), (e: SeatRefusal) => e.reason === "day-not-accepted");
+  });
+
+  it("worst case for 'all' stays under the 500-write limit", () => {
+    const wds: Weekday[] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    const rosters: SeatContext["rosters"] = {};
+    for (const w of wds) rosters[w] = { hostId: HOST, riderIds: [RIDER, ...[1, 2, 3, 4, 5].map((n) => `${w}-r${n}`)] };
+    const c = ctx({
+      kind: "exit", series: series({ weekdays: wds, openSeats: Object.fromEntries(wds.map((w) => [w, 0])) }),
+      request: request(SID, RIDER, Object.fromEntries(wds.map((w) => [w, "accepted"]))), exitDays: wds, rosters,
+    });
+    const writes = countSeatWrites(planLeave(c));
+    console.log(`worst-case writes for "all": ${writes}`);
+    assert.ok(writes <= 60 && writes < 500);
   });
 });

@@ -4,6 +4,8 @@ import type { CallableRequest } from "firebase-functions/v2/https";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import { adminApp } from "../../src/admin.ts";
 import { createDecideRequestDayHandler } from "../../src/decideRequestDay.ts";
+import { createLeaveRequestHandler } from "../../src/leaveRequest.ts";
+import { createRemoveRiderDayHandler } from "../../src/removeRiderDay.ts";
 import { createSendRequestHandler } from "../../src/sendRequest.ts";
 import { COLLECTIONS } from "../../src/shared/schema/collections.ts";
 import { scheduleEntryKey } from "../../src/shared/schema/keys.ts";
@@ -18,6 +20,13 @@ export const send = createSendRequestHandler({ db, now: () => NOW, logger: silen
 export const decideWith = (o: { afterReads?: () => Promise<void>; logger?: { info(m: string, d?: Record<string, unknown>): void; error(m: string, d?: Record<string, unknown>): void } } = {}) =>
   createDecideRequestDayHandler({ db, now: () => NOW, logger: o.logger ?? silent, afterReads: o.afterReads });
 export const decide = decideWith();
+type Log = { info(m: string, d?: Record<string, unknown>): void; error(m: string, d?: Record<string, unknown>): void };
+export const removeWith = (o: { logger?: Log; afterReads?: () => Promise<void> } = {}) =>
+  createRemoveRiderDayHandler({ db, now: () => NOW, logger: o.logger ?? silent, afterReads: o.afterReads });
+export const leaveWith = (o: { logger?: Log; afterReads?: () => Promise<void> } = {}) =>
+  createLeaveRequestHandler({ db, now: () => NOW, logger: o.logger ?? silent, afterReads: o.afterReads });
+export const remove = removeWith();
+export const leave = leaveWith();
 
 export type Auth = CallableRequest<unknown>["auth"];
 let n = 0;
