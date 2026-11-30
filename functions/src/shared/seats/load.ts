@@ -22,7 +22,10 @@ import {
 export interface LoadSeatOptions {
   kind: SeatKind;
   requestId: string;
-  weekday: Weekday;
+  /** Accept and decline: the weekday. Exit ignores it. */
+  weekday?: Weekday;
+  /** Exit only: the weekdays to end, or "all" for every accepted or pending weekday of the request. */
+  weekdays?: Weekday[] | "all";
   /** Server clock; used for the "today" boundary of the conflict lookup. */
   now: Date;
   /**
@@ -41,7 +44,6 @@ export interface LoadSeatOptions {
  * accept, each conflicting pending request of the rider in another series with its series and host.
  */
 export async function loadSeatContext(tx: Transaction, db: Firestore, o: LoadSeatOptions): Promise<SeatContext> {
-  const wd = o.weekday;
   const requestSnap = await tx.get(db.collection(COLLECTIONS.requests).doc(o.requestId));
   const request = requestSnap.exists ? (requestSnap.data() as RequestDoc) : null;
   const seriesSnap = request ? await tx.get(db.collection(COLLECTIONS.series).doc(request.seriesId)) : null;
@@ -49,6 +51,9 @@ export async function loadSeatContext(tx: Transaction, db: Firestore, o: LoadSea
   o.guard?.({ request, series });
   if (!request || !series) throw new SeatRefusal("not-found");
   const seriesId = request.seriesId;
+
+  if (o.kind === "exit") return loadExit(tx, db, o, request, series);
+  const wd = o.weekday as Weekday;
 
   const [scheduleSnap, hostSnap, roster] = await Promise.all([
     tx.get(db.collection(COLLECTIONS.schedules).doc(request.riderId)),
@@ -76,7 +81,29 @@ export async function loadSeatContext(tx: Transaction, db: Firestore, o: LoadSea
     const loaded = await Promise.all(entries.map((e) => loadConflictTarget(tx, db, request.riderId, e.seriesId, wd)));
     conflictTargets = loaded.filter((t): t is ConflictTarget => t !== null);
   }
-  return { kind: o.kind, requestId: o.requestId, weekday: wd, seriesId, request, series, schedule, hostProfile, roster, fullCandidates, conflictTargets };
+  return { kind: o.kind, requestId: o.requestId, weekday: wd, seriesId, request, series, schedule, hostProfile, roster, exitDays: [], rosters: {}, riderProfile: null, fullCandidates, conflictTargets };
+}
+
+/** Exit reads: the host's and rider's profiles and one roster per accepted exit weekday, all in parallel. */
+async function loadExit(tx: Transaction, db: Firestore, o: LoadSeatOptions, request: RequestDoc, series: SeriesDoc): Promise<SeatContext> {
+  const seriesId = request.seriesId;
+  const live = (w: Weekday) => request.days?.[w]?.status === "accepted" || request.days?.[w]?.status === "pending";
+  const exitDays = o.weekdays === "all" ? request.weekdays.filter(live) : (o.weekdays ?? []);
+  const accepted = exitDays.filter((w) => request.days?.[w]?.status === "accepted");
+  const [hostSnap, riderSnap, ...rosterList] = await Promise.all([
+    tx.get(db.collection(COLLECTIONS.profiles).doc(series.hostId)),
+    tx.get(db.collection(COLLECTIONS.profiles).doc(request.riderId)),
+    ...accepted.map((w) => readRoster(tx, db, seriesId, w)),
+  ]);
+  if (!hostSnap.exists) throw new SeatDataError("host profile");
+  const rosters: Partial<Record<Weekday, RosterDoc | null>> = {};
+  accepted.forEach((w, i) => { rosters[w] = rosterList[i] ?? null; });
+  await o.afterReads?.();
+  return {
+    kind: "exit", requestId: o.requestId, weekday: exitDays[0] ?? request.weekdays[0] as Weekday, seriesId, request, series, schedule: {},
+    hostProfile: hostSnap.data() as ProfileDoc, roster: null, exitDays, rosters,
+    riderProfile: riderSnap.exists ? (riderSnap.data() as ProfileDoc) : null, fullCandidates: [], conflictTargets: [],
+  };
 }
 
 async function loadConflictTarget(

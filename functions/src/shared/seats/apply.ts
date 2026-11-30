@@ -31,20 +31,27 @@ export function applySeatPlan(tx: Transaction, db: Firestore, plan: SeatPlan): n
   }
   if (plan.series) {
     const s = plan.series;
-    tx.update(db.collection(COLLECTIONS.series).doc(s.seriesId), {
-      [`openSeats.${s.weekday}`]: s.openSeats,
-      openWeekdays: s.openWeekdays,
-    });
+    const fields: Record<string, unknown> = { openWeekdays: s.openWeekdays };
+    for (const [wd, n] of Object.entries(s.openSeats)) fields[`openSeats.${wd}`] = n;
+    tx.update(db.collection(COLLECTIONS.series).doc(s.seriesId), fields);
   }
+  // Dotted paths, so a later status keeps the earlier timestamps (acceptedAt stays after a leave).
   const byRequest = new Map<string, Record<string, unknown>>();
   for (const p of plan.requestDays) {
-    const day: Record<string, unknown> = { status: p.status };
-    if (p.status === "accepted") day["acceptedAt"] = FieldValue.serverTimestamp();
-    else if (p.status === "declined") {
-      day["declineReason"] = p.declineReason;
-      day["declinedAt"] = FieldValue.serverTimestamp();
-    } else day["leftAt"] = FieldValue.serverTimestamp();
-    byRequest.set(p.requestId, { ...(byRequest.get(p.requestId) ?? {}), [`days.${p.weekday}`]: day });
+    const f = byRequest.get(p.requestId) ?? {};
+    const k = `days.${p.weekday}`;
+    f[`${k}.status`] = p.status;
+    switch (p.status) {
+      case "accepted": f[`${k}.acceptedAt`] = FieldValue.serverTimestamp(); break;
+      case "declined":
+        f[`${k}.declineReason`] = p.declineReason;
+        f[`${k}.declinedAt`] = FieldValue.serverTimestamp();
+        break;
+      case "withdrawn": f[`${k}.withdrawnAt`] = FieldValue.serverTimestamp(); break;
+      case "left": f[`${k}.leftAt`] = FieldValue.serverTimestamp(); break;
+      case "removed": f[`${k}.removedAt`] = FieldValue.serverTimestamp(); break;
+    }
+    byRequest.set(p.requestId, f);
   }
   for (const [id, fields] of byRequest) tx.update(db.collection(COLLECTIONS.requests).doc(id), fields);
   for (const s of plan.schedule) {

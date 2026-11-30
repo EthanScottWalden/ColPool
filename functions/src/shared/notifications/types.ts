@@ -58,13 +58,16 @@ export interface RiderRemovedEvent extends Base {
   weekday: Weekday;
 }
 
-/** Host is told a rider left an accepted weekday or withdrew a pending one. One per weekday. */
-export interface RiderLeftEvent extends Base {
+/**
+ * Host is told a rider left accepted weekdays or withdrew pending ones. One per action and kind:
+ * `weekday` for a single day, `weekdays` (two or more) when "all" ends several (owner decision
+ * 2026-11-29, ADR 0014). Exactly one of the two is set.
+ */
+export type RiderLeftEvent = Base & {
   type: "rider_left" | "request_withdrawn";
   riderUid: string;
   rider: PersonName;
-  weekday: Weekday;
-}
+} & ({ weekday: Weekday; weekdays?: undefined } | { weekday?: undefined; weekdays: Weekday[] });
 
 export interface SeriesCancelledEvent extends Base {
   type: "series_cancelled";

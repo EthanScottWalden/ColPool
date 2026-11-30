@@ -11,3 +11,5 @@ export { routePreview } from "./routePreview.js";
 export { postSeries } from "./postSeries.js";
 export { sendRequest } from "./sendRequest.js";
 export { decideRequestDay } from "./decideRequestDay.js";
+export { removeRiderDay } from "./removeRiderDay.js";
+export { leaveRequest } from "./leaveRequest.js";

@@ -35,7 +35,8 @@ export function writeNotification(
     read: false,
   };
   if (event.type === "request_new") data["weekdays"] = normalizeWeekdays(event.weekdays);
-  else if ("weekday" in event) data["weekdays"] = normalizeWeekdays([event.weekday]);
+  else if ("weekdays" in event && event.weekdays) data["weekdays"] = normalizeWeekdays(event.weekdays);
+  else if ("weekday" in event && event.weekday) data["weekdays"] = normalizeWeekdays([event.weekday]);
 
   const ref = db.collection(COLLECTIONS.users).doc(recipientUid).collection(NOTIFICATIONS_SUBCOLLECTION).doc(id);
   writer.create(ref, data);

@@ -14,6 +14,8 @@
 - **Indexes:** none. Unread count: `where read == false`. History: `orderBy createdAt`. "Unread newest first" in one query would need a composite index on `read` and `createdAt`, to be added in #25.
 - **Cancelled and ended:** pending weekdays become declined without per-weekday notifications; the single `series_cancelled` or `series_ended` notification covers them (US-06, US-15).
 
+**Amended 2026-11-29 (owner-approved, additive):** `rider_left` and `request_withdrawn` gain a multi-day form (`weekdays` of two or more, id suffix `mon-tue`) for #42's leave/withdraw "all". Single-day events are unchanged. See [ADR 0014](0014-remove-leave-withdraw.md).
+
 ## Alternatives rejected
 - Top-level `notifications` collection with `recipientUid`: needs a collection-group-style rule and an index, and widens leak risk.
 - Random ids: a retried function would duplicate notifications.

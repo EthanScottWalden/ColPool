@@ -2,7 +2,7 @@
 // with ALREADY_EXISTS instead of writing a duplicate (ADR 0005).
 
 import type { NotificationEvent } from "./types.ts";
-import { assertId, assertWeekday } from "./validate.ts";
+import { assertId, assertWeekday, normalizeWeekdays } from "./validate.ts";
 
 export function notificationId(event: NotificationEvent): string {
   const series = assertId("series id", event.seriesId);
@@ -17,7 +17,9 @@ export function notificationId(event: NotificationEvent): string {
       return `${event.type}_${series}_${assertWeekday(event.weekday)}`;
     case "rider_left":
     case "request_withdrawn":
-      return `${event.type}_${series}_${assertId("rider uid", event.riderUid)}_${assertWeekday(event.weekday)}`;
+      return `${event.type}_${series}_${assertId("rider uid", event.riderUid)}_${
+        event.weekdays ? normalizeWeekdays(event.weekdays).join("-") : assertWeekday(event.weekday)
+      }`;
     case "series_cancelled":
       return `series_cancelled_${series}`;
     case "series_ended":
