@@ -175,12 +175,12 @@ One doc per notification, in the recipient's own subcollection. Created only thr
 |---|---|---|
 | `type` | string | `request_new`, `day_accepted`, `day_declined`, `day_auto_declined_full`, `day_auto_declined_conflict`, `rider_removed`, `rider_left`, `request_withdrawn`, `series_cancelled`, `series_ended` |
 | `seriesId` | string | Related series. |
-| `weekdays` | string[] | Optional. Weekday ids, Monday first. One id for per-weekday events, one or more for `request_new`. Absent on series events. |
+| `weekdays` | string[] | Optional. Weekday ids, Monday first. One id for per-weekday events; one or more for `request_new`; two or more for the "all" form of `rider_left` and `request_withdrawn` (#42, [ADR 0014](adr/0014-remove-leave-withdraw.md)). Absent on series events. |
 | `title`, `body`, `seriesLine` | string | Server-rendered, frozen at event time. `seriesLine` is "[Host first name]'s series from [pickup spot]". |
 | `createdAt` | timestamp | Server timestamp. |
 | `read` | bool | `false` at create. |
 
-Ids are deterministic so a repeated event fails with ALREADY_EXISTS instead of duplicating: `${type}_${seriesId}` for `series_cancelled` and `series_ended`; `request_new_${seriesId}_${riderUid}`; `${type}_${seriesId}_${weekday}` for the four day decisions and `rider_removed`; `${type}_${seriesId}_${riderUid}_${weekday}` for `rider_left` and `request_withdrawn`. Leaving or withdrawing several days writes one notification per weekday. No actor uid is stored. Text never contains addresses, emails or free text.
+Ids are deterministic so a repeated event fails with ALREADY_EXISTS instead of duplicating: `${type}_${seriesId}` for `series_cancelled` and `series_ended`; `request_new_${seriesId}_${riderUid}`; `${type}_${seriesId}_${weekday}` for the four day decisions and `rider_removed`; `${type}_${seriesId}_${riderUid}_${weekday}` for single-day `rider_left` and `request_withdrawn`, and `${type}_${seriesId}_${riderUid}_${days}` (days Monday first, joined by `-`, e.g. `mon-tue`) for their multi-day form. Leaving or withdrawing several days in one action writes one notification per kind listing the days (owner decision 2026-11-29, additive change to the #21 contract, [ADR 0014](adr/0014-remove-leave-withdraw.md)). No actor uid is stored. Text never contains addresses, emails or free text.
 
 Rules: the recipient (a consented student) may get and list; update may change only `read`, only to `true`; create and delete are denied; no collection-group rule.
 

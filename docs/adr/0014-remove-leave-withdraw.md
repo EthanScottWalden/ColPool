@@ -26,5 +26,7 @@
 ## Notification contract (additive)
 `rider_left` and `request_withdrawn` accept `weekdays` (two or more) instead of `weekday`, for "all". Text lists the days ("on Monday and Tuesday. Seats opened up."); the id is `<type>_<seriesId>_<riderUid>_<mon-tue>`; the stored `weekdays` holds the list. Single-day events are unchanged. Series are named by pickup spot and host name; no email or address appears.
 
+**Owner decision 2026-11-29 (L3, contract):** the owner approved this additive change to the #21 notification contract as recorded here, without a separate contract Issue. ADR 0005 and data-model §2.9 point here. Any further change to the notification contract needs a contract Issue.
+
 ## Serialization
 The request, the series and each affected roster are read in the transaction, so remove vs leave on one day, withdraw vs accept, and leave vs another rider's accept all serialize. Race tests (20 runs each) check one winner, one seat reopened, and no stale `co:` access.
