@@ -18,6 +18,9 @@ After #40, `shared/seats/` changes only through a contract Issue.
 ## Owner decision 2026-11-29 (extending the path for #41 and #42)
 Extending `shared/seats/` for remove, leave and withdraw is allowed under this ADR, because it names #41 and #42 as the path's intended users. That covers replacing `planRelease`, the `exit` load kind, `SeatPlan.series` as a map of weekday to seats, and explicit timestamp branches in `applySeatPlan` (withdrawn, left, removed; the old code gave every other status `leftAt`). Details: [ADR 0014](0014-remove-leave-withdraw.md). Any later change to the path still needs a contract Issue.
 
+## Owner decision 2026-11-30 (the close step for #44, #46 and #47)
+The ruling covers the close step too, because this ADR names "the cancel and end Issues" as users of the path: `loadClose` and `planCloseSeries(ctx, "cancel"|"end")` in `shared/seats/`, the `close` field of `SeatPlan.series` and `SeatPlan.hostedDrops`, and the drop of `activeHostedSeries` in `shared/access/`. Details: [ADR 0015](0015-close-series.md). This is the last planned user of the path; any later change to `shared/seats/` or `shared/access/` needs a contract Issue.
+
 ## Reads (in this order)
 1. The request. 2. The series. 3. In parallel: the rider's `schedules/{riderId}`, the host's profile (for notification text) and, for accept, the weekday roster (`readRoster`, same transaction, #166 note). 4. On an accept that takes the last seat: `requests.where("seriesId","==",S)`, filtered in memory for `days[wd].status == "pending"` (no new index). 5. On accept: for each pending schedule entry of the rider on the same weekday in another series whose dates share a ride date, that request, that series and that host's profile. A request whose weekday is not really pending is skipped (the schedule is a lookup copy).
 
