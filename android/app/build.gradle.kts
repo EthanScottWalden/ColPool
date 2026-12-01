@@ -13,17 +13,21 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// Apply google-services only when the owner has downloaded the file (never committed).
-// Without it, debug + emulators initialise FirebaseApp manually (ColPoolApp).
-// isFile, not exists: the agent sandbox masks the file as a device node, which must count as absent.
-if (file("google-services.json").isFile) {
-    apply(plugin = libs.plugins.google.services.get().pluginId)
-}
-
 fun gradleProp(name: String, default: String): String =
     (project.findProperty(name) as String?) ?: default
 
 val useEmulators = gradleProp("colpool.useEmulators", "true").toBoolean()
+
+// Apply google-services only when the owner has downloaded the file (never committed), and only
+// for builds that talk to the real project. Without it, debug + emulators initialise FirebaseApp
+// manually with the demo project id (ColPoolApp), so callables reach the emulator's
+// /demo-colpool/... URLs. Applying it in an emulator build gave the app the real project id and
+// every callable answered NOT_FOUND (owner's #43 device check, 2026-12-01).
+// isFile, not exists: the agent sandbox masks the file as a device node, which must count as absent.
+val releaseRequested = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
+if (file("google-services.json").isFile && (!useEmulators || releaseRequested)) {
+    apply(plugin = libs.plugins.google.services.get().pluginId)
+}
 val emulatorHost = gradleProp("colpool.emulatorHost", "10.0.2.2")
 val emulatorProjectId = gradleProp("colpool.emulatorProjectId", "demo-colpool")
 

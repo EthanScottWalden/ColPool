@@ -46,7 +46,7 @@ The build targets Java 17 bytecode and compiles on JDK 21 (no toolchain provisio
 - **Placeholder API key** for emulator builds without `google-services.json` is key-shaped (`"AIza"` plus 35 zeros, built at runtime), because an SDK check on the `signUp` path rejected the earlier placeholder.
 
 ### Firebase config
-- The google-services plugin is applied **only if `android/app/google-services.json` is a regular file** (`isFile`, not `exists()`, because the agent sandbox masks the path as a device node, which must count as absent; #43). That file is never committed (`.gitignore`). Owner steps are in `android/app/google-services.README.md`.
+- The google-services plugin is applied **only if `android/app/google-services.json` is a regular file** (`isFile`, not `exists()`, because the agent sandbox masks the path as a device node, which must count as absent; #43). It is also skipped for emulator builds (`colpool.useEmulators` true and no release task), even when the file is present: applying it gave the app the real project id, so callables went to `/colpool/...` on the emulator and answered NOT_FOUND (owner device check, 2026-12-01). That file is never committed (`.gitignore`). Owner steps are in `android/app/google-services.README.md`.
 - When the file is absent, debug + emulators initialise `FirebaseApp` manually with placeholder `FirebaseOptions`. The project ID is the Gradle property `colpool.emulatorProjectId`, default `demo-colpool`. **Provisional:** #12 owns `.firebaserc` and the emulator project ID and must match or change it.
 - A release build without the file fails at startup with a clear message.
 
