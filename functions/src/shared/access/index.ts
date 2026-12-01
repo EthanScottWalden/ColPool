@@ -26,22 +26,48 @@ export function symmetricDeltas(a: string, b: string, reason: string, op: "add" 
   ];
 }
 
-/** Number of documents `applyAccessDeltas` writes: one per owner. */
-export function countAccessWrites(deltas: readonly AccessDelta[]): number {
-  return new Set(deltas.map((d) => d.ownerId)).size;
+/** The host's `activeHostedSeries[seriesId]` (RC-01 case 1), dropped when the series closes. */
+export interface HostedDrop {
+  hostId: string;
+  seriesId: string;
 }
 
-/** One merge write per owner. A later delta for the same owner, viewer and reason wins. Does not read. */
-export function applyAccessDeltas(tx: Transaction, db: Firestore, deltas: readonly AccessDelta[]): void {
-  const byOwner = new Map<string, Record<string, Record<string, true | FieldValue>>>();
+/** Number of documents `applyAccessDeltas` writes: one per owner (a host's hosted-series drop shares the host's doc). */
+export function countAccessWrites(deltas: readonly AccessDelta[], hostedDrops: readonly HostedDrop[] = []): number {
+  return new Set([...deltas.map((d) => d.ownerId), ...hostedDrops.map((h) => h.hostId)]).size;
+}
+
+interface OwnerWrite {
+  viewers?: Record<string, Record<string, true | FieldValue>>;
+  activeHostedSeries?: Record<string, FieldValue>;
+}
+
+/**
+ * One merge write per owner. A later delta for the same owner, viewer and reason wins. Does not read.
+ * `hostedDrops` removes `activeHostedSeries[seriesId]` (the close step, ADR 0015); `postSeries` is
+ * still the only writer that adds it. Dropping a missing key is harmless.
+ */
+export function applyAccessDeltas(
+  tx: Transaction,
+  db: Firestore,
+  deltas: readonly AccessDelta[],
+  hostedDrops: readonly HostedDrop[] = [],
+): void {
+  const byOwner = new Map<string, OwnerWrite>();
   for (const d of deltas) {
-    const viewers = byOwner.get(d.ownerId) ?? {};
+    const w = byOwner.get(d.ownerId) ?? {};
+    const viewers = (w.viewers ??= {});
     const reasons = viewers[d.viewerId] ?? {};
     reasons[d.reason] = d.op === "add" ? true : FieldValue.delete();
     viewers[d.viewerId] = reasons;
-    byOwner.set(d.ownerId, viewers);
+    byOwner.set(d.ownerId, w);
   }
-  for (const [ownerId, viewers] of byOwner) {
-    tx.set(db.collection(COLLECTIONS.profileAccess).doc(ownerId), { viewers }, { merge: true });
+  for (const h of hostedDrops) {
+    const w = byOwner.get(h.hostId) ?? {};
+    (w.activeHostedSeries ??= {})[h.seriesId] = FieldValue.delete();
+    byOwner.set(h.hostId, w);
+  }
+  for (const [ownerId, write] of byOwner) {
+    tx.set(db.collection(COLLECTIONS.profileAccess).doc(ownerId), write, { merge: true });
   }
 }

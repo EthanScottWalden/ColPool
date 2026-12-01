@@ -15,7 +15,8 @@ plugins {
 
 // Apply google-services only when the owner has downloaded the file (never committed).
 // Without it, debug + emulators initialise FirebaseApp manually (ColPoolApp).
-if (file("google-services.json").exists()) {
+// isFile, not exists: the agent sandbox masks the file as a device node, which must count as absent.
+if (file("google-services.json").isFile) {
     apply(plugin = libs.plugins.google.services.get().pluginId)
 }
 

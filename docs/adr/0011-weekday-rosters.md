@@ -1,7 +1,7 @@
 # ADR 0011: Weekday rosters
 
 - **Status:** Accepted for #166 (contract). Layout and rules are owner decisions 2026-11-26.
-- **Issue:** #166 (split out of #44). Consumers: #40, #41, #42 (write it), #44 (permissions), #45 (read it).
+- **Issue:** #166 (split out of #44). Consumers: #40, #41, #42 (write it), #44 (permissions, Rules matrix), #43 (Android host read), #45 (Android rider read).
 - **Choice of record:** a new ADR, because ADR 0006 (series layout) and ADR 0010 (requests) are final and this adds a subcollection with its own Rules.
 
 ## Layout

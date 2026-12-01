@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.ethanscottwalden.colpool.data.series.HostedSeries
 import io.github.ethanscottwalden.colpool.ui.details.DetailsTestData
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
 import io.github.ethanscottwalden.colpool.ui.shell.StudentShell
@@ -63,4 +64,24 @@ class HostRequestsScreenshotTest {
             hostingTab = { HostingListContent(HostingTestData.state(listOf(HostingTestData.series("s1"))), HostingActions(), it) },
         )
     }
+
+    private fun hostShot(name: String, requests: HostRequestsUiState, series: HostedSeries = HostActionsTestData.SERIES) = shoot(name) {
+        HostedSeriesDetailsContent(HostingTestData.state(listOf(series), selectedId = "s1", activeDay = SeriesWeekday.Tue), HostingActions(), requests = requests)
+    }
+
+    /** Pending requests with Accept and Decline; Thursday is full. Goldens: host_actions_*.png */
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsRequests() = hostShot("host_actions_requests", HostActionsTestData.pending())
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsRiders() = hostShot("host_actions_riders", HostActionsTestData.withRiders().copy(forSeries = emptyList()), HostActionsTestData.RIDERS_SERIES)
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsRemoveSheet() = hostShot("host_actions_remove_sheet", HostActionsTestData.withRiders().copy(confirm = HostConfirm.Remove("s1_grace", "grace", SeriesWeekday.Tue)), HostActionsTestData.RIDERS_SERIES)
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsDeclineSheet() = hostShot("host_actions_decline_sheet", HostActionsTestData.pending().copy(confirm = HostConfirm.Decline("s1_maya", "maya", SeriesWeekday.Tue)))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun hostActionsError() = hostShot("host_actions_error", HostActionsTestData.pending().copy(errorText = io.github.ethanscottwalden.colpool.R.string.host_error_full))
 }

@@ -314,7 +314,7 @@ describe("decideRequestDay errors", () => {
 
   it("the write guard throws before anything is written", async () => {
     const plan: SeatPlan = {
-      series: null, requestDays: [], schedule: [], roster: [], access: [],
+      series: null, requestDays: [], schedule: [], roster: [], access: [], hostedDrops: [],
       notifications: Array.from({ length: 501 }, (_, i) => ({
         recipientUid: `u${i}`,
         event: { type: "day_declined" as const, seriesId: "S1", series: { hostName: { firstName: "A", lastName: "B" }, pickupSpotName: "x" }, weekday: "mon" as Weekday },
