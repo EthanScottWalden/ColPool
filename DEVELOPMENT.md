@@ -45,7 +45,7 @@ _Set up by #11 (Android app), #12 (Functions and emulator) and #54 (CI)._
 
 | Task | Command |
 |---|---|
-| Android build | `./gradlew assembleDebug` from the repo root, which is the Gradle root since 2026-11-17 (agents: `android/scripts/sandbox-gradlew.sh assembleDebug`; same for every Gradle task below) (debug builds target the Emulator Suite by default; `-Pcolpool.useEmulators=false` for real Firebase, which needs `google-services.json`) |
+| Android build | `./gradlew assembleDebug` from the repo root, which is the Gradle root since 2026-11-17 (agents: `android/scripts/sandbox-gradlew.sh assembleDebug`; same for every Gradle task below) (debug builds target the Emulator Suite by default; `-Pcolpool.useEmulators=false` for real Firebase, which needs `google-services.json`; `build.gradle.kts` applies the google-services plugin only when that path `isFile`, so the sandbox's masked device node counts as absent and agent builds work, #43) |
 | Android JVM tests (Robolectric smoke test) | `./gradlew testDebugUnitTest` |
 | Screen screenshot tests (Roborazzi) | `./gradlew verifyRoborazziDebug`; refresh goldens with `recordRoborazziDebug` and commit the images (`android/app/src/test/screenshots/`) |
 | Android instrumented smoke test (owner-run) | Compiles with `./gradlew assembleDebugAndroidTest`. The owner runs `./gradlew connectedDebugAndroidTest` on the Windows emulator. CI runs it (job `android-instrumented`) on PRs into `staging` only; not a required check (owner decision 2026-11-16, ADR 0001). |
