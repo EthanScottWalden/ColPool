@@ -41,6 +41,7 @@ Agents run Gradle through `android/scripts/sandbox-gradlew.sh <tasks>` (sandbox 
 - Functions unit tests (emulator): `cd functions && npm test` (agents install with `functions/scripts/sandbox-npm.sh ci`). End-to-end through the Functions emulator: `npm run test:e2e` (humans/CI only, blocked in the agent sandbox)
 - Security Rules tests (emulator): same command (`cd functions && npm test`)
 - Start the emulator: `cd functions && npm run emulators`
+- **Owner emulator tests:** whenever you ask the owner to test on the emulators (device checks included), remind them first to pull the same branch in **both** the Windows clone and the WSL checkout `~/ColPool` (plus `npm ci` in `functions/`) and restart the emulators. The emulators run from WSL, so a stale WSL copy runs old Rules (`DEVELOPMENT.md` §2, owner request 2026-12-01).
 
 ## 4. Definition of Done
 
