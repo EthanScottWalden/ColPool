@@ -57,6 +57,8 @@ _Set up by #11 (Android app), #12 (Functions and emulator) and #54 (CI)._
 
 The emulators run in WSL2; Android Studio and the Android emulator run on Windows from a separate clone. Debug builds already target the emulators (`10.0.2.2`, project `demo-colpool`; ADR 0001).
 
+> **Before every emulator test, sync both clones.** The emulators (Rules, functions, seed data) come from the **WSL** checkout `~/ColPool`, while the app comes from the **Windows** clone. Pull the same branch in both; in WSL also run `cd ~/ColPool/functions && npm ci`, then stop any running emulators (`wsl pkill -f firebase`) so Run starts fresh ones. A stale WSL copy runs old Rules: on 2026-12-01 every list query failed with `PERMISSION_DENIED ... @ L151` because WSL was on Nov 16 Rules (owner device check of #43).
+
 1. **One-time, per Windows clone.** Pull the branch. Since 2026-11-17 the Gradle root is the **repo root**: move your old `android\local.properties` (Places key, `sdk.dir`) to `ColPool\local.properties`, then in Android Studio use File > Open on the whole `ColPool` folder (not `android`) and let Gradle sync. The module list shows `app`. You can delete the old `.idea` folder under `android\` if Studio still lists the old project.
 2. **Run.** Pick **app** and press Run on an Android emulator. Before a debug build, the Gradle task `ensureFirebaseEmulators` (`android/app/build.gradle.kts`) checks `localhost:9099`:
    - If it answers, the emulators are already up and nothing else happens.
