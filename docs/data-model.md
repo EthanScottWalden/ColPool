@@ -304,6 +304,8 @@ No names or other personal data are stored. Sending also writes `schedules/{ride
 ## 3. Indexes
 `firestore.indexes.json` carries single-field index exemptions for `profileAccess.viewers`, `profileAccess.activeHostedSeries`, `schedules.entries`, `series.days`, `series.openSeats`, `series.lastDepartureAt`, `requests.days`, `seriesDrafts.input` and `seriesDrafts.route`. These maps have per-uid, per-series or per-weekday keys, so automatic indexing would create index entries that no query uses.
 
+The daily end job (#47, [ADR 0016](adr/0016-close-callers.md)) needs no composite index: it reads `series` with `status == "active"` and filters `endDate` in memory, and its recovery pass uses single-field ranges on `cancelledAt` and `endedAt`.
+
 No index is needed for notifications: the unread count uses `where read == false` and history uses `orderBy createdAt`. "Unread newest first" in one query would need a composite index on `read` and `createdAt` (#25).
 
 Composite indexes (collection scope):
