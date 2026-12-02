@@ -9,20 +9,20 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const indexJs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "lib", "index.js");
 
 describe("function discovery (deploy rehearsal)", () => {
-  it("exports exactly signUp, routePreview, postSeries, sendRequest, decideRequestDay, removeRiderDay, leaveRequest, all in us-west2 (no ping)", () => {
+  it("exports exactly cancelSeries, signUp, routePreview, postSeries, sendRequest, decideRequestDay, removeRiderDay, leaveRequest, endSeries, all in us-west2 (no ping)", () => {
     const env = { ...process.env };
     delete env["FUNCTIONS_EMULATOR"];
     const script = `const m = await import(${JSON.stringify(pathToFileURL(indexJs).href)});
-      console.log(JSON.stringify(Object.entries(m).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v?.__endpoint?.region ?? null, v?.__endpoint?.callableTrigger ? "callable" : "other"])));`;
+      console.log(JSON.stringify(Object.entries(m).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v?.__endpoint?.region ?? null, v?.__endpoint?.callableTrigger ? "callable" : v?.__endpoint?.scheduleTrigger ? "scheduled" : "other"])));`;
     const out = execFileSync(process.execPath, ["--input-type=module", "-e", script], { env, encoding: "utf8" });
     const rows = (JSON.parse(out.trim().split("\n").pop() as string) as [string, string[] | null, string][]).sort((a, b) => a[0].localeCompare(b[0]));
     assert.deepEqual(
       rows.map((r) => r[0]),
-      ["decideRequestDay", "leaveRequest", "postSeries", "removeRiderDay", "routePreview", "sendRequest", "signUp"],
+      ["cancelSeries", "decideRequestDay", "endSeries", "leaveRequest", "postSeries", "removeRiderDay", "routePreview", "sendRequest", "signUp"],
     );
     for (const [name, region, kind] of rows) {
       assert.deepEqual(region, ["us-west2"], `${name} region`);
-      assert.equal(kind, "callable", `${name} trigger`);
+      assert.equal(kind, name === "endSeries" ? "scheduled" : "callable", `${name} trigger`);
     }
   });
 });

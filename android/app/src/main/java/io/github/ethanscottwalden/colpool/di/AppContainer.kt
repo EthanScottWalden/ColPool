@@ -15,7 +15,11 @@ import io.github.ethanscottwalden.colpool.data.notifications.NotificationsBacken
 import io.github.ethanscottwalden.colpool.data.places.PlacesAutocomplete
 import io.github.ethanscottwalden.colpool.data.places.PlacesSdkAutocomplete
 import io.github.ethanscottwalden.colpool.data.requests.FirebaseHostRequestsBackend
+import io.github.ethanscottwalden.colpool.data.requests.FirebasePeopleReader
 import io.github.ethanscottwalden.colpool.data.requests.HostRequestsBackend
+import io.github.ethanscottwalden.colpool.data.requests.PeopleReader
+import io.github.ethanscottwalden.colpool.data.riding.FirebaseRidingBackend
+import io.github.ethanscottwalden.colpool.data.riding.RidingBackend
 import io.github.ethanscottwalden.colpool.data.requests.FirebaseRequestBackend
 import io.github.ethanscottwalden.colpool.data.requests.RequestBackend
 import io.github.ethanscottwalden.colpool.data.search.FirebaseSearchBackend
@@ -65,5 +69,7 @@ class AppContainer(private val appContext: Context) {
     val seriesBackend: SeriesBackend by lazy { FirebaseSeriesBackend(firestore, functions) { auth.currentUser?.uid } }
     val requestBackend: RequestBackend by lazy { FirebaseRequestBackend(firestore, functions) { auth.currentUser?.uid } }
     val hostRequestsBackend: HostRequestsBackend by lazy { FirebaseHostRequestsBackend(firestore, functions) { auth.currentUser?.uid } }
+    val peopleReader: PeopleReader by lazy { FirebasePeopleReader(firestore) }
+    val ridingBackend: RidingBackend by lazy { FirebaseRidingBackend(firestore, functions) { auth.currentUser?.uid } }
     val notificationsBackend: NotificationsBackend by lazy { FirebaseNotificationsBackend(firestore) { auth.currentUser?.uid } }
 }

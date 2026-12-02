@@ -70,6 +70,28 @@ class HostActionsScreenTest {
         composeRule.onNodeWithTag(HostingTags.SheetKeep).assertTextEquals("Keep Grace")
     }
 
+    @Test fun theCancelButtonAsksAndTheSheetUsesThePrototypeText() {
+        var asked: String? = null
+        show(HostActionsTestData.pending(), HostingActions(onAskCancelSeries = { asked = it }))
+        composeRule.onNodeWithTag(HostingTags.CancelSeries).performScrollTo().assertTextEquals("Cancel this series").performClick()
+        assertEquals("s1", asked)
+    }
+
+    @Test fun theCancelSheetShowsItsText() {
+        var confirmed = 0
+        show(HostActionsTestData.pending().copy(confirmCancel = "s1"), HostingActions(onConfirm = { confirmed++ }))
+        composeRule.onNodeWithText("Cancel this series?").assertExists()
+        composeRule.onNodeWithText("Every remaining trip ends, it disappears from search, and everyone with a pending or accepted request is notified. This can’t be undone.").assertExists()
+        composeRule.onNodeWithTag(HostingTags.SheetKeep).assertTextEquals("Keep series")
+        composeRule.onNodeWithTag(HostingTags.SheetConfirm).assertTextEquals("Cancel series").performClick()
+        assertEquals(1, confirmed)
+    }
+
+    @Test fun aFailedCancelShowsItsErrorInsideTheSheet() {
+        show(HostActionsTestData.pending().copy(confirmCancel = "s1", errorText = io.github.ethanscottwalden.colpool.R.string.host_error_not_active))
+        composeRule.onNodeWithTag(HostingTags.Error).assertTextEquals("This series is no longer active.")
+    }
+
     @Test fun theDeclineSheetAsksFirst() {
         show(HostActionsTestData.pending().copy(confirm = HostConfirm.Decline("s1_maya", "maya", SeriesWeekday.Tue)))
         composeRule.onNodeWithText("Decline Maya for Tuesday?").assertExists()

@@ -5,7 +5,6 @@ import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import io.github.ethanscottwalden.colpool.data.model.ProfileOptions
-import io.github.ethanscottwalden.colpool.data.session.FirebaseOnboardingBackend
 import io.github.ethanscottwalden.colpool.data.session.await
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.channels.awaitClose
@@ -38,23 +37,17 @@ class FirebaseHostRequestsBackend(
         awaitClose { reg.remove() }
     }
 
-    override fun observeRoster(seriesId: String, weekdayId: String): Flow<List<String>?> = callbackFlow {
-        val reg = firestore.collection("series").document(seriesId).collection("rosters").document(weekdayId).addSnapshotListener { snap, err ->
-            if (err != null || snap == null || !snap.exists()) {
-                trySend(null)
-                close()
-            } else {
-                trySend((snap.get("riderIds") as? List<*>)?.filterIsInstance<String>().orEmpty())
-            }
-        }
-        awaitClose { reg.remove() }
-    }
+    private val people = FirebasePeopleReader(firestore)
+
+    override fun observeRoster(seriesId: String, weekdayId: String): Flow<List<String>?> = people.observeRoster(seriesId, weekdayId)
 
     override suspend fun decideDay(requestId: String, weekdayId: String, accept: Boolean): HostActionResult =
         call("decideRequestDay", mapOf("requestId" to requestId, "weekday" to weekdayId, "decision" to if (accept) "accept" else "decline"))
 
     override suspend fun removeRiderDay(requestId: String, weekdayId: String): HostActionResult =
         call("removeRiderDay", mapOf("requestId" to requestId, "weekday" to weekdayId))
+
+    override suspend fun cancelSeries(seriesId: String): HostActionResult = call("cancelSeries", mapOf("seriesId" to seriesId))
 
     private suspend fun call(name: String, data: Map<String, String>): HostActionResult = try {
         functions.getHttpsCallable(name).call(data).await()
@@ -66,16 +59,7 @@ class FirebaseHostRequestsBackend(
         HostActionResult.Failed(reason)
     }
 
-    override suspend fun loadRequesterProfile(riderId: String): HostProfile? = try {
-        FirebaseRequestBackend.parseHostProfile(firestore.collection("profiles").document(riderId).get().await().data)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        null
-    }
+    override suspend fun loadRequesterProfile(riderId: String): HostProfile? = people.loadProfile(riderId)
 
-    override suspend fun loadOptions(): ProfileOptions {
-        val snap = firestore.collection("options").document("profile").get().await()
-        return FirebaseOnboardingBackend.parseOptions(snap.data ?: error("options/profile is missing"))
-    }
+    override suspend fun loadOptions(): ProfileOptions = people.loadOptions()
 }

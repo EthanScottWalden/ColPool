@@ -50,6 +50,9 @@ interface HostRequestsBackend {
     /** Calls `removeRiderDay` (ADR 0014). Never throws except cancellation. */
     suspend fun removeRiderDay(requestId: String, weekdayId: String): HostActionResult
 
+    /** Calls `cancelSeries` (ADR 0016). Never throws except cancellation. */
+    suspend fun cancelSeries(seriesId: String): HostActionResult
+
     /** The predefined lists that turn stored ids into labels. Throws on failure. */
     suspend fun loadOptions(): ProfileOptions
 }

@@ -55,6 +55,12 @@ class FakeHostRequestsBackend : HostRequestsBackend {
         return actionResult
     }
 
+    override suspend fun cancelSeries(seriesId: String): HostActionResult {
+        calls += "cancel:$seriesId"
+        actionGate?.await()
+        return actionResult
+    }
+
     override suspend fun loadOptions(): ProfileOptions = optionsError?.let { throw it } ?: options
 }
 

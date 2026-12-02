@@ -41,6 +41,9 @@ import io.github.ethanscottwalden.colpool.ui.series.ReviewScreen
 import io.github.ethanscottwalden.colpool.ui.series.ReviewViewModel
 import io.github.ethanscottwalden.colpool.ui.session.SessionState
 import io.github.ethanscottwalden.colpool.ui.session.SessionViewModel
+import io.github.ethanscottwalden.colpool.ui.riding.RequestDetailsScreen
+import io.github.ethanscottwalden.colpool.ui.riding.RidingTab
+import io.github.ethanscottwalden.colpool.ui.riding.RidingViewModel
 import io.github.ethanscottwalden.colpool.ui.shell.LoadingScreen
 import io.github.ethanscottwalden.colpool.ui.shell.NOTIFICATIONS_TAB
 import io.github.ethanscottwalden.colpool.ui.shell.SessionErrorScreen
@@ -63,6 +66,7 @@ fun ColPoolRoot(
     details: DetailsViewModel,
     hostRequests: HostRequestsViewModel,
     notifications: NotificationsViewModel,
+    riding: RidingViewModel,
 ) {
     val state by session.state.collectAsState()
     val authState by auth.state.collectAsState()
@@ -70,6 +74,7 @@ fun ColPoolRoot(
     val searchState by search.state.collectAsState()
     val requestsState by hostRequests.state.collectAsState()
     val notificationsState by notifications.state.collectAsState()
+    val ridingState by riding.state.collectAsState()
     // Requests with a pending day on the series the host still has active.
     val pendingBadge = remember(requestsState.all, hostingState.series) {
         HostRequestRules.pendingCount(requestsState.all, hostingState.series.map { it.id }.toSet())
@@ -101,13 +106,14 @@ fun ColPoolRoot(
         if (state == SessionState.Search) profile.load() else { profile.reset(); editProfile.reset() }
         if (state == SessionState.Search) hosting.start() else hosting.reset()
         if (state == SessionState.Search) hostRequests.start() else hostRequests.reset()
+        if (state == SessionState.Search) riding.start() else riding.reset()
         if (state == SessionState.Search) notifications.start() else notifications.reset()
         if (state != SessionState.Search) { search.reset(); details.reset() }
         if (state != SessionState.Search) { createSeries.reset(); review.reset(); creatingSeries = false; reviewDraftId = null; shellTab = 0 }
     }
 
     // The student shell (with its tabs) is what shows when no flow or details screen sits above it.
-    val shellShowing = state == SessionState.Search && reviewDraftId == null && !creatingSeries && searchState.openedSeriesId == null && hostingState.selectedId == null
+    val shellShowing = state == SessionState.Search && reviewDraftId == null && !creatingSeries && searchState.openedSeriesId == null && hostingState.selectedId == null && ridingState.selected == null
     // Opening the Notifications tab clears the badge and marks records read; leaving it ends the visit.
     LaunchedEffect(shellShowing, shellTab) { if (shellShowing && shellTab == NOTIFICATIONS_TAB) notifications.openTab() else notifications.closeTab() }
 
@@ -142,6 +148,7 @@ fun ColPoolRoot(
                 onBack = { creatingSeries = false; createSeries.reset() },
             )
             searchState.openedSeriesId != null -> SeriesDetailsScreen(details, onBack = search::close, onSent = search::requestSent)
+            ridingState.selected != null -> RequestDetailsScreen(riding)
             hostingState.selectedId != null && requestsState.opened != null -> RequesterProfileScreen(hostRequests)
             hostingState.selectedId != null -> HostedSeriesDetailsScreen(hosting, hostRequests)
             else -> StudentShell(
@@ -153,6 +160,7 @@ fun ColPoolRoot(
                 notificationsTab = { NotificationsTab(notifications, modifier = it) },
                 searchTab = { SearchTab(search, modifier = it) },
                 profileTab = { ProfileTab(profile, editProfile, addressSearch, onLogOut = { search.clearStoredPreferences(); session.logOut() }, modifier = it) },
+                ridingTab = { RidingTab(riding, modifier = it) },
                 hostingTab = { HostingTab(hosting, onHostSeries = { createSeries.reset(); shellTab = HOSTING_TAB; creatingSeries = true }, modifier = it) },
             )
         }
@@ -165,7 +173,7 @@ fun ColPoolRoot(
         onOpen = {
             // Create Series and Review keep what the student typed: the tap only closes the banner (the badge still shows).
             if (bannerTapOpensTab(creatingSeries, reviewDraftId)) {
-                search.close(); hosting.close()
+                search.close(); hosting.close(); riding.close()
                 shellTab = NOTIFICATIONS_TAB
             }
         },

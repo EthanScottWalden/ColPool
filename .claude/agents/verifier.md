@@ -28,6 +28,7 @@ You are ColPool's verifier. You check a change against its Issue and the approve
 - Wording uses POLICY §11 terms, never code or database names. Times are 12-hour Pacific. Confirmations exist where POLICY requires them.
 - No verification claims or "verified" badges; the drivers-not-verified note stays on Series Details.
 - Basic accessibility: touch targets and screen-reader labels.
+- Reversing or destructive actions (unselect, back, remove, cancel, leave) never silently lose what the user entered or set up. Controls with different jobs, especially a broad or irreversible action next to a narrow one, must not look alike or sit close together (2026-12-01 demo, #192).
 
 ## Security lens (ARCHITECTURE §5–§6; POLICY §3)
 - Rules have emulator tests for allow *and* deny cases. No client write opened beyond ARCHITECTURE §3.4.

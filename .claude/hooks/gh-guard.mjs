@@ -10,7 +10,8 @@
 //     (feature/*, fix/*) and docs-keeper (docs/*).
 //   - pacing: at most N writes a minute; if the counter can't be saved, the write is denied.
 //   - raw `gh` / `git push` would run sandboxed without the token, so they are denied with a hint.
-// post: after an Issue body or title edit, remind the lead to reset Human Review to Pending.
+// post: after an Issue body or title edit, remind the lead to reset Human Review to Pending;
+//       after an Issue is created, remind the lead to set every Project field.
 // Hooks run outside the sandbox. Fails open only if the hook input itself can't be read.
 import fs from "node:fs";
 import path from "node:path";
@@ -117,6 +118,19 @@ if (MODE === "post") {
         hookEventName: "PostToolUse",
         additionalContext:
           "An Issue's body or title was edited. Per CLAUDE.md §2, set that Issue's Project 'Human Review' field back to Pending (one paced write).",
+      },
+    }));
+  }
+  // Owner request 2026-12-01: new Issues were created with only some Project fields set (twice).
+  if (mentionsTool && !compound && w[2] === "issue-create") {
+    console.log(JSON.stringify({
+      hookSpecificOutput: {
+        hookEventName: "PostToolUse",
+        additionalContext:
+          "A new Issue was created. Set ALL its Project fields now, one paced write each: Phase (number), Sequence (number), " +
+          "Priority (P0/P1/P2), Size (XS-XL), Area (multi-select: value {multiSelectOptionIds:[...]}; list options via " +
+          "ProjectV2MultiSelectField.multiSelectOptions), Status = Backlog, Human Review = Pending. Number values can't be passed " +
+          "as --var (string); put the number literal in the query file.",
       },
     }));
   }

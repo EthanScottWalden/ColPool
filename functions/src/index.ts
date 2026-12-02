@@ -13,3 +13,5 @@ export { sendRequest } from "./sendRequest.js";
 export { decideRequestDay } from "./decideRequestDay.js";
 export { removeRiderDay } from "./removeRiderDay.js";
 export { leaveRequest } from "./leaveRequest.js";
+export { endSeries } from "./endSeries.js";
+export { cancelSeries } from "./cancelSeries.js";

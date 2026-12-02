@@ -51,16 +51,7 @@ object HostRequestRules {
     /** The weekdays of [r] that are pending, Mon..Fri. */
     fun pendingDays(r: IncomingRequest): List<SeriesWeekday> = orderedDays(r).filter { it.second == DayStatus.Pending }.map { it.first }
 
-    @StringRes
-    private fun label(s: DayStatus): Int? = when (s) {
-        DayStatus.Pending -> R.string.requests_status_pending
-        DayStatus.Accepted -> R.string.requests_status_accepted
-        DayStatus.Declined -> R.string.requests_status_declined
-        DayStatus.Withdrawn -> R.string.requests_status_withdrawn
-        DayStatus.Left -> R.string.requests_status_left
-        DayStatus.Removed -> R.string.requests_status_removed
-        DayStatus.Unknown -> null
-    }
+    private fun label(s: DayStatus): Int? = io.github.ethanscottwalden.colpool.ui.requests.DayStatusWording.host(s)
 
     /** `Tue · pending`. */
     fun dayText(res: Resources, w: SeriesWeekday, s: DayStatus): String =
