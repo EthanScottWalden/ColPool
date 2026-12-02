@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -407,11 +408,11 @@ private fun BulkSection(r: io.github.ethanscottwalden.colpool.data.requests.Inco
 
 @Composable
 private fun BulkButton(label: Int, tag: String, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(
+    // Filled tonal in errorContainer like "Cancel this series" (#46), so it can't be mistaken for a per-day red outline.
+    FilledTonalButton(
         onClick = onClick, enabled = enabled,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-        border = BorderStroke(2.dp, MaterialTheme.colorScheme.error),
+        colors = ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer),
     ) { Text(stringResource(label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
 }
 

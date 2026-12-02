@@ -40,9 +40,11 @@ class RidingScreenshotTest {
     @Test fun details() = shoot("request_details") { RequestDetailsContent(RidingStates.details(), RidingActions()) }
 
     @Config(sdk = [36], qualifiers = "w360dp-h2600dp-xxhdpi", application = Application::class)
-    @Test fun peopleOnDay() = shoot("request_details_people") { RequestDetailsContent(RidingStates.details(active = SeriesWeekday.Mon), RidingActions()) }
+    @Test fun pendingDayNote() = shoot("request_details_pending_day") { RequestDetailsContent(RidingStates.details(active = SeriesWeekday.Tue), RidingActions()) }
 
     @Test fun leaveSheet() = shoot("request_details_leave_sheet") { RequestDetailsContent(RidingStates.details(confirm = RideConfirm.Leave(SeriesWeekday.Mon)), RidingActions()) }
+
+    @Test fun leaveAllSheet() = shoot("request_details_leave_all_sheet") { RequestDetailsContent(RidingStates.details(confirm = RideConfirm.LeaveAll), RidingActions()) }
 
     @Test fun withdrawAllSheet() = shoot("request_details_withdraw_all_sheet") { RequestDetailsContent(RidingStates.details(confirm = RideConfirm.WithdrawAll), RidingActions()) }
 }
