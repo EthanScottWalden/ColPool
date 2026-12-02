@@ -13,7 +13,7 @@ countSeriesTrips({ seriesId, series, requests, range: { from, to } }): SeriesTri
 // SeriesTrips = { seriesId, hostId, trips: CountedTrip[] }   ascending by date
 // CountedTrip = { date, weekday, weekStart, departureAt, riderIds, roundTripMeters }
 ```
-`range` is inclusive Pacific dates and is intersected with `[startDate, endDate]`. It throws on `from > to`, an invalid date, a request whose `seriesId` differs, a repeated `riderId`, or a selected weekday with no `days[w]`. `riderIds` is sorted and never empty.
+`range` is inclusive Pacific dates and is intersected with `[startDate, endDate]`. It throws on `from > to`, an invalid date, a request whose `seriesId` differs, a repeated `riderId`, or a selected weekday with no `days[w]` when that weekday has a date in range. `riderIds` is sorted and never empty.
 
 ## Decisions
 - **Timestamps decide, status is ignored.** A weekday with no `acceptedAt` never counts, so pending, declined and withdrawn never count. A `left` weekday still counts the trips before `leftAt`.
