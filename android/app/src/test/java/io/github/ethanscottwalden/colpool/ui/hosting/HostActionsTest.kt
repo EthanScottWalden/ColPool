@@ -146,11 +146,10 @@ class HostActionsTest {
         assertEquals(R.string.host_error_not_active, vm.state.value.errorText)
         assertEquals("This series is no longer active.", res.getString(vm.state.value.errorText!!))
         backend.actionResult = HostActionResult.Failed(null)
-        vm.askCancelSeries("s1")
         vm.confirmCancelSeries { back++ }
         assertEquals("Couldn’t do that. Try again.", res.getString(vm.state.value.errorText!!))
         assertEquals(0, back)
-        assertNull(vm.state.value.confirmCancel)
+        assertEquals("s1", vm.state.value.confirmCancel)
     }
 
     @Test fun cancelSeriesIsBusyAndIgnoresADoubleTap() = runTest {

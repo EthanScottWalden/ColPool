@@ -131,7 +131,7 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
 
     fun askRemove(requestId: String, riderId: String, weekday: SeriesWeekday) = _state.update { if (it.busy) it else it.copy(confirm = HostConfirm.Remove(requestId, riderId, weekday), errorText = null) }
 
-    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null, confirmCancel = null) }
+    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null, confirmCancel = null, errorText = if (it.confirmCancel != null) null else it.errorText) }
 
     /** Opens the cancel-series sheet (US-06). Nothing is called until [confirmCancelSeries]. */
     fun askCancelSeries(seriesId: String) = _state.update { if (it.busy) it else it.copy(confirmCancel = seriesId, confirm = null, errorText = null) }
@@ -167,7 +167,9 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
             } catch (e: Exception) {
                 HostActionResult.Failed(null)
             }
-            _state.update { it.copy(busy = false, confirm = null, confirmCancel = null, errorText = (result as? HostActionResult.Failed)?.let { f -> HostActionRules.errorText(f.reason) }) }
+            val failed = result as? HostActionResult.Failed
+            // A failed cancel keeps its sheet open so the error shows where the host is looking.
+            _state.update { it.copy(busy = false, confirm = null, confirmCancel = if (failed != null) it.confirmCancel else null, errorText = failed?.let { f -> HostActionRules.errorText(f.reason) }) }
             if (result is HostActionResult.Done) onDone()
         }
     }
