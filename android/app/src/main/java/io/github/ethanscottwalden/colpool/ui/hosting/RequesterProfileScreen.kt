@@ -45,10 +45,10 @@ fun RequesterProfileScreen(requests: HostRequestsViewModel, modifier: Modifier =
  * When the profile can't be read (access ended) it says so instead of showing anything.
  */
 @Composable
-fun RequesterProfileContent(opened: RequesterProfileState, options: io.github.ethanscottwalden.colpool.data.model.ProfileOptions, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun RequesterProfileContent(opened: RequesterProfileState, options: io.github.ethanscottwalden.colpool.data.model.ProfileOptions, onBack: () -> Unit, modifier: Modifier = Modifier, title: String? = null) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
-            Header(stringResource(R.string.requester_title), onBack)
+            Header(title ?: stringResource(R.string.requester_title), onBack)
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val p = opened.profile
                 when {

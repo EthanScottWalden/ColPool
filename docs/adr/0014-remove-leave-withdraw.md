@@ -30,3 +30,6 @@
 
 ## Serialization
 The request, the series and each affected roster are read in the transaction, so remove vs leave on one day, withdraw vs accept, and leave vs another rider's accept all serialize. Race tests (20 runs each) check one winner, one seat reopened, and no stale `co:` access.
+
+## Amendment 2026-12-01: bulk targets (#45)
+**Owner decision 2026-12-01 (L3, contract):** the owner approved two additive `leaveRequest` targets for #45's owner-decided "Leave all days" and "Withdraw all requests" buttons, which "all" can't serve when both kinds are live. `"all-accepted"` leaves every accepted day; `"all-pending"` withdraws every pending day. Each runs in one transaction through the same exit path (the days are resolved from the request read in that transaction and passed as an explicit list), returns `{days}` for the days it ended, and sends the host one notification of its kind listing the days. A target with no live day of its kind fails with `failed-precondition` `nothing-to-end` (PROVISIONAL); a cancelled or ended series still gives `series-not-active` first. `"all"` and the single-day targets are unchanged. No change to the seat path, `closeSeries` or the notification contract.

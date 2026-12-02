@@ -11,6 +11,7 @@ import io.github.ethanscottwalden.colpool.ui.ColPoolRoot
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchViewModel
 import io.github.ethanscottwalden.colpool.ui.auth.AuthViewModel
 import io.github.ethanscottwalden.colpool.ui.hosting.HostRequestsViewModel
+import io.github.ethanscottwalden.colpool.ui.riding.RidingViewModel
 import io.github.ethanscottwalden.colpool.ui.notifications.NotificationsViewModel
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingViewModel
 import io.github.ethanscottwalden.colpool.ui.details.DetailsViewModel
@@ -76,6 +77,10 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { HostRequestsViewModel((application as ColPoolApp).container.hostRequestsBackend) } }
     }
 
+    private val riding: RidingViewModel by viewModels {
+        viewModelFactory { initializer { val c = (application as ColPoolApp).container; RidingViewModel(c.ridingBackend, c.peopleReader) } }
+    }
+
     private val notifications: NotificationsViewModel by viewModels {
         viewModelFactory { initializer { NotificationsViewModel((application as ColPoolApp).container.notificationsBackend) } }
     }
@@ -86,7 +91,7 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { session.state.value is SessionState.Resolving }
         setContent {
             ColPoolTheme {
-                ColPoolRoot(session, auth, onboarding, profile, editProfile, addressSearch, createSeries, review, hosting, search, details, hostRequests, notifications)
+                ColPoolRoot(session, auth, onboarding, profile, editProfile, addressSearch, createSeries, review, hosting, search, details, hostRequests, notifications, riding)
             }
         }
     }

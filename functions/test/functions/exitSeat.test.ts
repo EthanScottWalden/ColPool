@@ -177,6 +177,55 @@ describe("leaveRequest", () => {
     await rejects(lv(a, id, "all"), "failed-precondition", "nothing-to-end");
   });
 
+  it("'all-accepted' leaves only accepted days: one rider_left, pending days untouched", async () => {
+    const { host, riders: [a], id } = await scene({ weekdays: ["mon", "tue", "wed", "thu"], days: ["mon", "tue", "wed", "thu"], maxRiders: 1 });
+    for (const wd of ["mon", "tue"]) await decide(req(host, { requestId: rid(id, a!.uid), weekday: wd, decision: "accept" }));
+    assert.deepEqual(await lv(a, id, "all-accepted"), { days: { mon: "left", tue: "left" } });
+    const r = await snap(`requests/${rid(id, a!.uid)}`);
+    assert.equal(r.days.wed.status, "pending");
+    assert.equal(r.days.thu.status, "pending");
+    assert.deepEqual((await snap(`series/${id}`)).openWeekdays, ["mon", "tue", "wed", "thu"]);
+    assert.equal(await viewer(a!, host, reqReason(id)), true, "req: kept while pending days remain");
+    const notes = (await notifs(host.uid)).filter((x) => x.type !== "request_new");
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].type, "rider_left");
+    assert.deepEqual(notes[0].weekdays, ["mon", "tue"]);
+    await assertSeatInvariants(id);
+    await rejects(lv(a, id, "all-accepted"), "failed-precondition", "nothing-to-end");
+  });
+
+  it("'all-pending' withdraws only pending days: one request_withdrawn, accepted days untouched", async () => {
+    const { host, riders: [a, b], id } = await scene({ riders: 2, weekdays: ["mon", "tue", "wed", "thu"], days: ["mon", "tue", "wed", "thu"], maxRiders: 2 });
+    for (const wd of ["mon", "tue"]) await decide(req(host, { requestId: rid(id, a!.uid), weekday: wd, decision: "accept" }));
+    assert.deepEqual(await lv(a, id, "all-pending"), { days: { wed: "withdrawn", thu: "withdrawn" } });
+    const r = await snap(`requests/${rid(id, a!.uid)}`);
+    assert.equal(r.days.mon.status, "accepted");
+    assert.equal(r.days.tue.status, "accepted");
+    assert.deepEqual((await snap(`series/${id}/rosters/mon`)).riderIds, [a!.uid]);
+    assert.equal(await viewer(a!, host, reqReason(id)), true);
+    void b;
+    const notes = (await notifs(host.uid)).filter((x) => x.type !== "request_new");
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].type, "request_withdrawn");
+    assert.deepEqual(notes[0].weekdays, ["wed", "thu"]);
+    await assertSeatInvariants(id);
+    await rejects(lv(a, id, "all-pending"), "failed-precondition", "nothing-to-end");
+  });
+
+  it("'all-accepted' drops co: and then req: once nothing is live; the new targets refuse like 'all'", async () => {
+    const { host, riders: [a, b], id } = await scene({ riders: 2, days: ["mon"], accepted: ["mon"] });
+    assert.deepEqual(await lv(a, id, "all-accepted"), { days: { mon: "left" } });
+    assert.equal(await viewer(a!, b!, coReason(id, "mon")), undefined);
+    assert.equal(await viewer(b!, a!, coReason(id, "mon")), undefined);
+    assert.equal(await viewer(a!, host, reqReason(id)), undefined);
+    const stranger = await student("Stranger");
+    await rejects(lv(stranger, id, "all-accepted"), "not-found");
+    await rejects(lv(stranger, id, "all-pending"), "not-found");
+    await db.doc(`series/${id}`).update({ status: "cancelled" });
+    await rejects(lv(b, id, "all-accepted"), "failed-precondition", "series-not-active");
+    await rejects(lv(b, id, "all-pending"), "failed-precondition", "series-not-active");
+  });
+
   it("refuses bad input and wrong states", async () => {
     const { riders: [a], id } = await scene({ days: ["mon", "wed"], accepted: ["mon"] });
     await rejects(lv(a, "!", "all"), "invalid-argument", "series-id-invalid");
