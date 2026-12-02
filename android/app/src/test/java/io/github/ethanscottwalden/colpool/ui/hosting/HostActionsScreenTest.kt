@@ -87,6 +87,11 @@ class HostActionsScreenTest {
         assertEquals(1, confirmed)
     }
 
+    @Test fun aFailedCancelShowsItsErrorInsideTheSheet() {
+        show(HostActionsTestData.pending().copy(confirmCancel = "s1", errorText = io.github.ethanscottwalden.colpool.R.string.host_error_not_active))
+        composeRule.onNodeWithTag(HostingTags.Error).assertTextEquals("This series is no longer active.")
+    }
+
     @Test fun theDeclineSheetAsksFirst() {
         show(HostActionsTestData.pending().copy(confirm = HostConfirm.Decline("s1_maya", "maya", SeriesWeekday.Tue)))
         composeRule.onNodeWithText("Decline Maya for Tuesday?").assertExists()
