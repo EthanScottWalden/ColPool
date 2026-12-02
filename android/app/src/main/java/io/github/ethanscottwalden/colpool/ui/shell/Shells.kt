@@ -70,6 +70,7 @@ fun StudentShell(
     searchTab: @Composable (Modifier) -> Unit,
     profileTab: @Composable (Modifier) -> Unit,
     hostingTab: @Composable (Modifier) -> Unit,
+    ridingTab: (@Composable (Modifier) -> Unit)? = null,
     initialTab: Int = 0,
     modifier: Modifier = Modifier,
     hostingBadge: Int = 0,
@@ -117,6 +118,8 @@ fun StudentShell(
             profileTab(Modifier.padding(padding))
         } else if (tab == StudentTab.Hosting) {
             hostingTab(Modifier.padding(padding))
+        } else if (tab == StudentTab.Riding && ridingTab != null) {
+            ridingTab(Modifier.padding(padding))
         } else if (tab == StudentTab.Notifications && notificationsTab != null) {
             notificationsTab(Modifier.padding(padding))
         } else {
