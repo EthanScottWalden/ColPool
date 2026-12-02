@@ -73,6 +73,7 @@ object HostingTags {
     const val Progress = "hosting_action_progress"
     const val Scrim = "hosting_sheet_scrim"
     const val Sheet = "hosting_sheet"
+    const val CancelSeries = "hosting_cancel_series"
     const val SheetConfirm = "hosting_sheet_confirm"
     const val SheetKeep = "hosting_sheet_keep"
     fun accept(requestId: String, w: SeriesWeekday) = "hosting_accept_${requestId}_${w.id}"
@@ -104,6 +105,7 @@ class HostingActions(
     val onConfirm: () -> Unit = {},
     val onDismissConfirm: () -> Unit = {},
     val onDismissError: () -> Unit = {},
+    val onAskCancelSeries: (seriesId: String) -> Unit = {},
 )
 
 /** Stateful Hosting tab. */
@@ -122,7 +124,11 @@ fun HostedSeriesDetailsScreen(viewModel: HostingViewModel, requests: HostRequest
     HostedSeriesDetailsContent(
         state, HostingActions(onBack = viewModel::close, onSelectDay = viewModel::selectDay, onOpenRequest = requests::openProfile, onRetryRequests = requests::retrySeries,
             onAccept = requests::accept, onAskDecline = requests::askDecline, onAskRemove = requests::askRemove,
-            onConfirm = requests::confirm, onDismissConfirm = requests::dismissConfirm, onDismissError = requests::dismissError,
+            onConfirm = {
+                val cancelling = requestsState.confirmCancel != null
+                if (cancelling) requests.confirmCancelSeries(onCancelled = viewModel::close) else requests.confirm()
+            },
+            onDismissConfirm = requests::dismissConfirm, onDismissError = requests::dismissError, onAskCancelSeries = requests::askCancelSeries,
         ), modifier, requestsState,
     )
 }
@@ -212,13 +218,14 @@ fun HostedSeriesDetailsContent(state: HostingUiState, actions: HostingActions, m
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             // The sheet hides what is behind it from accessibility.
-            Column(Modifier.fillMaxSize().then(if (requests.confirm != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Column(Modifier.fillMaxSize().then(if (requests.confirm != null || requests.confirmCancel != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 val res = LocalContext.current.resources
                 Header(if (s == null) "" else stringResource(R.string.hosting_details_title, HostingText.weekdays(res, s.weekdayIds)), actions.onBack)
                 ActionStatus(requests, actions.onDismissError)
                 if (s != null) Details(state, s, actions, requests)
             }
             requests.confirm?.let { ConfirmSheet(it, requests, actions) }
+            if (requests.confirmCancel != null) CancelSheet(requests, actions)
         }
     }
 }
@@ -286,6 +293,12 @@ private fun Details(state: HostingUiState, s: HostedSeries, actions: HostingActi
         } else {
             requests.forSeries.forEach { r -> RequestRow(r, s, requests, actions) }
         }
+        OutlinedButton(
+            onClick = { actions.onAskCancelSeries(s.id) }, enabled = !requests.busy,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.CancelSeries),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+        ) { Text(stringResource(R.string.host_cancel_series)) }
     }
 }
 
@@ -444,6 +457,36 @@ private fun ConfirmSheet(c: HostConfirm, requests: HostRequestsUiState, actions:
                 ) { Text(if (decline) stringResource(R.string.host_decline_confirm, day) else stringResource(R.string.host_remove_from, day)) }
                 OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
                     Text(if (decline) stringResource(R.string.host_decline_keep) else stringResource(R.string.host_remove_keep, first))
+                }
+            }
+        }
+    }
+}
+
+/** The cancel-series confirmation (US-06): same in-layout sheet as [ConfirmSheet]. The prototype's text, screen 15. */
+@Composable
+private fun CancelSheet(requests: HostRequestsUiState, actions: HostingActions) {
+    val title = stringResource(R.string.host_cancel_title)
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = !requests.busy, onClickLabel = stringResource(R.string.details_cancel), onClick = actions.onDismissConfirm).testTag(HostingTags.Scrim).clearAndSetSemantics {})
+        Surface(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag(HostingTags.Sheet).semantics { paneTitle = title },
+            color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(Modifier.navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.host_cancel_body), style = MaterialTheme.typography.bodyLarge)
+                if (requests.busy) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.host_working), style = MaterialTheme.typography.bodyMedium)
+                }
+                Button(
+                    onClick = actions.onConfirm, enabled = !requests.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetConfirm),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                ) { Text(stringResource(R.string.host_cancel_confirm)) }
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
+                    Text(stringResource(R.string.host_cancel_keep))
                 }
             }
         }

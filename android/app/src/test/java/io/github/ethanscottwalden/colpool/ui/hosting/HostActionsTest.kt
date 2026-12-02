@@ -120,6 +120,55 @@ class HostActionsTest {
         assertEquals(listOf("remove:s1_grace:tue"), backend.calls)
     }
 
+    @Test fun cancelSeriesAsksFirstThenCallsAndGoesBack() = runTest {
+        val vm = HostRequestsViewModel(backend)
+        var back = 0
+        vm.askCancelSeries("s1")
+        assertEquals("s1", vm.state.value.confirmCancel)
+        vm.dismissConfirm()
+        assertNull(vm.state.value.confirmCancel)
+        assertTrue(backend.calls.isEmpty())
+        vm.askCancelSeries("s1")
+        vm.confirmCancelSeries { back++ }
+        assertEquals(listOf("cancel:s1"), backend.calls)
+        assertEquals(1, back)
+        assertNull(vm.state.value.confirmCancel)
+        assertNull(vm.state.value.errorText)
+        assertFalse(vm.state.value.busy)
+    }
+
+    @Test fun cancelSeriesErrorsMapAndStayOnTheScreen() = runTest {
+        val vm = HostRequestsViewModel(backend)
+        var back = 0
+        backend.actionResult = HostActionResult.Failed("series-not-active")
+        vm.askCancelSeries("s1")
+        vm.confirmCancelSeries { back++ }
+        assertEquals(R.string.host_error_not_active, vm.state.value.errorText)
+        assertEquals("This series is no longer active.", res.getString(vm.state.value.errorText!!))
+        backend.actionResult = HostActionResult.Failed(null)
+        vm.askCancelSeries("s1")
+        vm.confirmCancelSeries { back++ }
+        assertEquals("Couldn’t do that. Try again.", res.getString(vm.state.value.errorText!!))
+        assertEquals(0, back)
+        assertNull(vm.state.value.confirmCancel)
+    }
+
+    @Test fun cancelSeriesIsBusyAndIgnoresADoubleTap() = runTest {
+        val vm = HostRequestsViewModel(backend)
+        val gate = CompletableDeferred<Unit>()
+        backend.actionGate = gate
+        vm.askCancelSeries("s1")
+        vm.confirmCancelSeries {}
+        assertTrue(vm.state.value.busy)
+        vm.confirmCancelSeries {}
+        vm.askCancelSeries("s2")
+        assertEquals(listOf("cancel:s1"), backend.calls)
+        assertEquals("s1", vm.state.value.confirmCancel)
+        gate.complete(Unit)
+        assertFalse(vm.state.value.busy)
+        assertEquals(listOf("cancel:s1"), backend.calls)
+    }
+
     @Test fun aRefusedActionShowsItsMessageAndCanBeDismissed() = runTest {
         val vm = HostRequestsViewModel(backend)
         backend.actionResult = HostActionResult.Failed("full")

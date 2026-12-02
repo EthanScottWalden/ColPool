@@ -83,5 +83,14 @@ class HostRequestsScreenshotTest {
     @Test fun hostActionsDeclineSheet() = hostShot("host_actions_decline_sheet", HostActionsTestData.pending().copy(confirm = HostConfirm.Decline("s1_maya", "maya", SeriesWeekday.Tue)))
 
     @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun cancelSeriesButton() = hostShot("host_cancel_series_button", HostActionsTestData.pending())
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun cancelSeriesSheet() = hostShot("host_cancel_series_sheet", HostActionsTestData.pending().copy(confirmCancel = "s1"))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
+    @Test fun cancelSeriesError() = hostShot("host_cancel_series_error", HostActionsTestData.pending().copy(errorText = io.github.ethanscottwalden.colpool.R.string.host_error_not_active))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
     @Test fun hostActionsError() = hostShot("host_actions_error", HostActionsTestData.pending().copy(errorText = io.github.ethanscottwalden.colpool.R.string.host_error_full))
 }

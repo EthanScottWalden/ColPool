@@ -242,6 +242,11 @@
     <string name="host_remove_keep">Keep %1$s</string>
     <string name="host_dismiss">Dismiss</string>
     <string name="host_working">Working…</string>
+    <string name="host_cancel_series">Cancel this series</string>
+    <string name="host_cancel_title">Cancel this series?</string>
+    <string name="host_cancel_body">Every remaining trip ends, it disappears from search, and everyone with a pending or accepted request is notified. This can’t be undone.</string>
+    <string name="host_cancel_confirm">Cancel series</string>
+    <string name="host_cancel_keep">Keep series</string>
     <string name="host_error_full">That day is full.</string>
     <string name="host_error_conflict">This rider already has a trip that day.</string>
     <string name="host_error_no_trips">That day has no trips left.</string>

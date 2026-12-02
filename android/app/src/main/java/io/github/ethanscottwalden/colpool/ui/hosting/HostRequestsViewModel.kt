@@ -44,6 +44,8 @@ data class HostRequestsUiState(
     val busy: Boolean = false,
     /** The sheet that asks the host to confirm a decline or a removal. */
     val confirm: HostConfirm? = null,
+    /** The id of the series whose "Cancel this series?" sheet is open. */
+    val confirmCancel: String? = null,
     /** The message for the last refused action, until it is dismissed. */
     @StringRes val errorText: Int? = null,
     val seriesLoaded: Boolean = false,
@@ -129,7 +131,16 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
 
     fun askRemove(requestId: String, riderId: String, weekday: SeriesWeekday) = _state.update { if (it.busy) it else it.copy(confirm = HostConfirm.Remove(requestId, riderId, weekday), errorText = null) }
 
-    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null) }
+    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null, confirmCancel = null) }
+
+    /** Opens the cancel-series sheet (US-06). Nothing is called until [confirmCancelSeries]. */
+    fun askCancelSeries(seriesId: String) = _state.update { if (it.busy) it else it.copy(confirmCancel = seriesId, confirm = null, errorText = null) }
+
+    /** Runs the confirmed cancel. On success [onCancelled] runs (the screen goes back to the Hosting list); the live listener drops the series. */
+    fun confirmCancelSeries(onCancelled: () -> Unit) {
+        val id = _state.value.confirmCancel ?: return
+        perform(onCancelled) { backend.cancelSeries(id) }
+    }
 
     fun dismissError() = _state.update { it.copy(errorText = null) }
 
@@ -145,7 +156,7 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
     }
 
     /** One call at a time: a second tap while one runs does nothing. */
-    private fun perform(call: suspend () -> HostActionResult) {
+    private fun perform(onDone: () -> Unit = {}, call: suspend () -> HostActionResult) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, errorText = null) }
         actionJob = viewModelScope.launch {
@@ -156,7 +167,8 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
             } catch (e: Exception) {
                 HostActionResult.Failed(null)
             }
-            _state.update { it.copy(busy = false, confirm = null, errorText = (result as? HostActionResult.Failed)?.let { f -> HostActionRules.errorText(f.reason) }) }
+            _state.update { it.copy(busy = false, confirm = null, confirmCancel = null, errorText = (result as? HostActionResult.Failed)?.let { f -> HostActionRules.errorText(f.reason) }) }
+            if (result is HostActionResult.Done) onDone()
         }
     }
 
@@ -167,7 +179,7 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
         seriesJob?.cancel()
         seriesJob = null
         openedSeriesId = null
-        _state.update { it.copy(forSeries = emptyList(), seriesRequests = emptyList(), rosters = emptyMap(), busy = false, confirm = null, errorText = null, seriesLoaded = false, seriesFailed = false, opened = null) }
+        _state.update { it.copy(forSeries = emptyList(), seriesRequests = emptyList(), rosters = emptyMap(), busy = false, confirm = null, confirmCancel = null, errorText = null, seriesLoaded = false, seriesFailed = false, opened = null) }
     }
 
     /**
