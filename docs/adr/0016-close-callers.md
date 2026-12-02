@@ -1,6 +1,6 @@
 # ADR 0016: Callers of the close step (daily end job and cancel)
 
-Status: accepted (lead plan for #47, 2026-12-01). Builds on [ADR 0015](0015-close-series.md); the close step itself is unchanged. #46 (cancel callable) has its own section below.
+Status: accepted (lead plan for #47, 2026-12-01; #46 built and merged in PR #196, #47 in PR #195). Builds on [ADR 0015](0015-close-series.md); the close step itself is unchanged. #46 (cancel callable) has its own section below.
 
 ## Daily end job (#47)
 `endSeries` in `functions/src/endSeries.ts` is a scheduled function (`onSchedule`, not a callable): `5 0 * * *`, time zone `America/Los_Angeles`, region `us-west2`, 540 s timeout, 3 retries. It is not probed by the post-deploy check.

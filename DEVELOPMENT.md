@@ -243,6 +243,7 @@ Configured in `.claude/settings.json`. It applies to the main session and every 
 - Raw `gh` and `git push` are denied with a pointer to the script. Outside it they would run sandboxed without the token anyway.
 - **Pacing:** at most 6 writes a minute (`GH_GUARD_MAX_WRITES_PER_MIN` raises it for one session). If the counter in `.claude/hooks/.state/` can't be saved, writes are blocked rather than allowed.
 - After an Issue body or title edit, a reminder to set Human Review back to Pending.
+- After `issue-create`, a reminder to set every Project field on the new Issue (Phase, Sequence, Priority, Size, Area as a multi-select, Status Backlog, Human Review Pending); two Issues (#192, #194) were created with only some fields set (owner request 2026-12-01).
 
 `issue-view` and `pr-view` ask GitHub for a fixed list of fields and print them with a fixed template. Plain `gh issue view` asks for classic-Projects data, which GitHub now rejects.
 
