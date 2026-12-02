@@ -24,8 +24,11 @@ sealed interface LeaveTarget {
     /** One weekday: [withdraw] for a pending day, else leave an accepted one. */
     data class Day(val weekdayId: String, val withdraw: Boolean) : LeaveTarget
 
-    /** "all": the backend leaves every accepted day and withdraws every pending day in one call. */
-    data object All : LeaveTarget
+    /** "all-accepted": the backend leaves every accepted day in one call (ADR 0014 amendment, #45). */
+    data object AllAccepted : LeaveTarget
+
+    /** "all-pending": the backend withdraws every pending day in one call (ADR 0014 amendment, #45). */
+    data object AllPending : LeaveTarget
 }
 
 /** Firebase access for the Riding tab and Request Details. Faked in JVM tests. The client never writes a request. */
@@ -90,7 +93,8 @@ class FirebaseRidingBackend(
 
     override suspend fun leave(seriesId: String, target: LeaveTarget): HostActionResult = try {
         val t: Any = when (target) {
-            LeaveTarget.All -> "all"
+            LeaveTarget.AllAccepted -> "all-accepted"
+            LeaveTarget.AllPending -> "all-pending"
             is LeaveTarget.Day -> mapOf("weekday" to target.weekdayId, "action" to if (target.withdraw) "withdraw" else "leave")
         }
         functions.getHttpsCallable("leaveRequest").call(mapOf("seriesId" to seriesId, "target" to t)).await()

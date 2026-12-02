@@ -33,7 +33,8 @@ class FakeRidingBackend(private val uid: String? = "me") : RidingBackend {
 
     override suspend fun leave(seriesId: String, target: LeaveTarget): HostActionResult {
         calls += when (target) {
-            LeaveTarget.All -> "all"
+            LeaveTarget.AllAccepted -> "all-accepted"
+            LeaveTarget.AllPending -> "all-pending"
             is LeaveTarget.Day -> "${if (target.withdraw) "withdraw" else "leave"}:${target.weekdayId}"
         }
         gate?.await()

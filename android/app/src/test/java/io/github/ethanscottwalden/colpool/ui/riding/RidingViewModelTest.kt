@@ -141,41 +141,28 @@ class RidingViewModelTest {
         assertFalse(vm.state.value.busy)
     }
 
-    @Test fun leaveAllWithOnlyAcceptedDaysIsOneAllCall() = runTest {
-        val vm = loaded("mon" to "accepted", "wed" to "accepted", "fri" to "declined")
-        vm.open("s1_me")
-        vm.askLeaveAll()
-        vm.confirm()
-        assertEquals(listOf("all"), backend.calls)
-    }
-
-    @Test fun withdrawAllWithOnlyPendingDaysIsOneAllCall() = runTest {
-        val vm = loaded("mon" to "pending", "wed" to "pending")
-        vm.open("s1_me")
-        vm.askWithdrawAll()
-        vm.confirm()
-        assertEquals(listOf("all"), backend.calls)
-    }
-
-    @Test fun bulkWithBothKindsRunsSingleDayCallsOfItsOwnKindOnly() = runTest {
+    @Test fun leaveAllIsOneAllAcceptedCallEvenWithPendingDays() = runTest {
         val vm = loaded("mon" to "accepted", "wed" to "accepted", "tue" to "pending")
         vm.open("s1_me")
         vm.askLeaveAll()
         vm.confirm()
-        assertEquals(listOf("leave:mon", "leave:wed"), backend.calls)
-        backend.calls.clear()
-        vm.askWithdrawAll()
-        vm.confirm()
-        assertEquals(listOf("withdraw:tue"), backend.calls)
+        assertEquals(listOf("all-accepted"), backend.calls)
     }
 
-    @Test fun aSequenceStopsAtTheFirstRefusal() = runTest {
-        val vm = loaded("mon" to "accepted", "wed" to "accepted", "tue" to "pending")
-        backend.results[0] = HostActionResult.Failed("series-not-active")
+    @Test fun withdrawAllIsOneAllPendingCallEvenWithAcceptedDays() = runTest {
+        val vm = loaded("mon" to "accepted", "wed" to "pending", "tue" to "pending")
+        vm.open("s1_me")
+        vm.askWithdrawAll()
+        vm.confirm()
+        assertEquals(listOf("all-pending"), backend.calls)
+    }
+
+    @Test fun aRefusedBulkCallShowsTheMessage() = runTest {
+        backend.result = HostActionResult.Failed("series-not-active")
+        val vm = loaded("mon" to "accepted", "tue" to "pending")
         vm.open("s1_me")
         vm.askLeaveAll()
         vm.confirm()
-        assertEquals(listOf("leave:mon"), backend.calls)
         assertEquals(R.string.host_error_not_active, vm.state.value.errorText)
         assertFalse(vm.state.value.busy)
         vm.dismissError()

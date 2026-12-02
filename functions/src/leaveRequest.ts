@@ -4,6 +4,7 @@ import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { adminApp } from "./admin.ts";
 import { requireStudent } from "./shared/auth/requireStudent.ts";
 import { RosterFullError } from "./shared/roster/index.ts";
+import { COLLECTIONS } from "./shared/schema/collections.ts";
 import { canTransition, requestId as requestIdOf } from "./shared/schema/request.ts";
 import { isWeekday, type Weekday } from "./shared/schema/weekday.ts";
 import {
@@ -16,7 +17,7 @@ import {
 } from "./shared/seats/index.ts";
 
 // Callable `leaveRequest` (#42, TMP-34, ADR 0014): the rider leaves accepted weekdays and withdraws
-// pending ones, one day or all, through the shared seat path. Each day becomes `left` or
+// pending ones, one day, all, all accepted or all pending, through the shared seat path. Each day becomes `left` or
 // `withdrawn` (final, so no rejoining). The host gets one notification per kind.
 // The request id is built from the caller's uid, so the caller can only touch their own request.
 // All `reason` strings are PROVISIONAL, as in ADR 0010.
@@ -63,7 +64,9 @@ export function createLeaveRequestHandler(deps: LeaveRequestDeps = {}) {
     const target = data["target"];
     let weekdays: Weekday[] | "all";
     let action: "leave" | "withdraw" | null = null;
-    if (target === "all") weekdays = "all";
+    // "all-accepted" leaves every accepted day, "all-pending" withdraws every pending day (#45, ADR 0014 amendment).
+    const bulkKind = target === "all-accepted" ? "accepted" : target === "all-pending" ? "pending" : null;
+    if (target === "all" || bulkKind) weekdays = "all";
     else {
       const t = (typeof target === "object" && target !== null ? target : {}) as Record<string, unknown>;
       if (!isWeekday(t["weekday"])) throw new HttpsError("invalid-argument", "weekday-invalid", { reason: "weekday-invalid" });
@@ -77,10 +80,21 @@ export function createLeaveRequestHandler(deps: LeaveRequestDeps = {}) {
 
     try {
       const { days, writes } = await db.runTransaction(async (tx) => {
+        let list: Weekday[] | "all" = weekdays;
+        if (bulkKind) {
+          // Resolve the days of this kind from the request as read in this transaction. With none live, "all" lets the
+          // guard check the series first, then refuse with nothing-to-end before any write.
+          const snap = await tx.get(db.collection(COLLECTIONS.requests).doc(requestId));
+          if (!snap.exists) throw notFound();
+          const live = Object.entries((snap.data()?.["days"] ?? {}) as Record<string, { status?: string } | undefined>)
+            .filter(([wd, d]) => isWeekday(wd) && d?.status === bulkKind)
+            .map(([wd]) => wd as Weekday);
+          if (live.length > 0) list = live;
+        }
         const ctx = await loadSeatContext(tx, db, {
           kind: "exit",
           requestId,
-          weekdays,
+          weekdays: list,
           now,
           afterReads: deps.afterReads,
           guard: ({ request: req, series }) => {
@@ -90,6 +104,7 @@ export function createLeaveRequestHandler(deps: LeaveRequestDeps = {}) {
               throw internal();
             }
             if (series.status !== "active") throw fail("series-not-active", "This series isn't active.");
+            if (bulkKind && list === "all") throw fail("nothing-to-end", "There is nothing left to leave.");
             if (weekdays === "all") {
               const live = Object.values(req.days ?? {}).some((d) => d?.status === "accepted" || d?.status === "pending");
               if (!live) throw fail("nothing-to-end", "There is nothing left to leave.");

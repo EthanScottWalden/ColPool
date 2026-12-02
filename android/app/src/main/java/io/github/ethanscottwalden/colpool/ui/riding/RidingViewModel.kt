@@ -239,21 +239,10 @@ class RidingViewModel(private val backend: RidingBackend, private val people: Pe
         return when (c) {
             is RideConfirm.Leave -> backend.leave(sid, LeaveTarget.Day(c.weekday.id, withdraw = false))
             is RideConfirm.Withdraw -> backend.leave(sid, LeaveTarget.Day(c.weekday.id, withdraw = true))
-            // ADR 0014 "all" does both leave and withdraw. When only one kind is live it is exactly this action: one call, one
-            // notification. When both are live it would do too much, so the action runs as single-day calls and stops at the first refusal.
-            RideConfirm.LeaveAll -> bulk(sid, RidingRules.acceptedDays(item.request), withdraw = false, onlyKind = RidingRules.pendingDays(item.request).isEmpty())
-            RideConfirm.WithdrawAll -> bulk(sid, RidingRules.pendingDays(item.request), withdraw = true, onlyKind = RidingRules.acceptedDays(item.request).isEmpty())
+            // One call each: the backend ends every day of that kind in one transaction and tells the host once (ADR 0014 amendment).
+            RideConfirm.LeaveAll -> backend.leave(sid, LeaveTarget.AllAccepted)
+            RideConfirm.WithdrawAll -> backend.leave(sid, LeaveTarget.AllPending)
         }
-    }
-
-    private suspend fun bulk(seriesId: String, days: List<SeriesWeekday>, withdraw: Boolean, onlyKind: Boolean): HostActionResult {
-        if (days.isEmpty()) return HostActionResult.Done
-        if (onlyKind) return backend.leave(seriesId, LeaveTarget.All)
-        for (d in days) {
-            val r = backend.leave(seriesId, LeaveTarget.Day(d.id, withdraw))
-            if (r is HostActionResult.Failed) return r
-        }
-        return HostActionResult.Done
     }
 
     /** Opens the host's or a co-rider's profile (only reachable from "People on [day]"). */
