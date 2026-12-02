@@ -217,12 +217,12 @@ export async function layerA(cfg: Config, run: Runner): Promise<void> {
   }
 
   if (cfg.firestoreOnly) {
-    for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "signUp"]) run.skip(`Anonymous call to ${fn}`, "--firestore-only");
+    for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries", "signUp"]) run.skip(`Anonymous call to ${fn}`, "--firestore-only");
     return;
   }
   const call = (fn: string, exp: Expectation, what: string) =>
     run.expect(what, cfg.functionUrl(fn), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ data: {} }) }, exp);
-  for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest"]) {
+  for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries"]) {
     await call(fn, { http: 401, grpc: "UNAUTHENTICATED" }, `Anonymous call to ${fn} is refused`);
   }
   // signUp validates the input before createUser (functions/src/signUp.ts), so an empty body creates no account.
@@ -274,10 +274,10 @@ export async function layerB(cfg: Config, password: string, run: Runner, fetchFn
   await run.expect("Signed-in student reads campusPoints/yeager-center", `${docs}/campusPoints/yeager-center`, { headers: auth }, ok);
 
   if (cfg.firestoreOnly) {
-    for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest"]) run.skip(`Signed-in call to ${fn} with bad input`, "--firestore-only");
+    for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries"]) run.skip(`Signed-in call to ${fn} with bad input`, "--firestore-only");
     return;
   }
-  // The bad id fails the id-pattern check before any Routes call or write (routePreview.ts, postSeries.ts, sendRequest.ts, decideRequestDay.ts, removeRiderDay.ts, leaveRequest.ts).
+  // The bad id fails the id-pattern check before any Routes call or write (routePreview.ts, postSeries.ts, sendRequest.ts, decideRequestDay.ts, removeRiderDay.ts, leaveRequest.ts, cancelSeries.ts).
   const bad = (fn: string, data: Record<string, string>) =>
     run.expect(
       `Signed-in call to ${fn} with a bad id is rejected`,
@@ -291,6 +291,7 @@ export async function layerB(cfg: Config, password: string, run: Runner, fetchFn
   await bad("decideRequestDay", { requestId: "!" });
   await bad("removeRiderDay", { requestId: "!" });
   await bad("leaveRequest", { seriesId: "!" });
+  await bad("cancelSeries", { seriesId: "!" });
 }
 
 export interface CliDeps {

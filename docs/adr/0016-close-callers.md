@@ -1,6 +1,6 @@
-# ADR 0016: Callers of the close step (daily end job; cancel to follow)
+# ADR 0016: Callers of the close step (daily end job and cancel)
 
-Status: accepted (lead plan for #47, 2026-12-01). Builds on [ADR 0015](0015-close-series.md); the close step itself is unchanged. #46 (cancel callable) adds its own section here.
+Status: accepted (lead plan for #47, 2026-12-01). Builds on [ADR 0015](0015-close-series.md); the close step itself is unchanged. #46 (cancel callable) has its own section below.
 
 ## Daily end job (#47)
 `endSeries` in `functions/src/endSeries.ts` is a scheduled function (`onSchedule`, not a callable): `5 0 * * *`, time zone `America/Los_Angeles`, region `us-west2`, 540 s timeout, 3 retries. It is not probed by the post-deploy check.
@@ -18,3 +18,20 @@ Status: accepted (lead plan for #47, 2026-12-01). Builds on [ADR 0015](0015-clos
 **Idempotency.** `closeSeries` writes nothing for a closed series and notification ids are deterministic, so a second run sends no duplicate `series_ended` to the host or any rider (pending-only riders included).
 
 **Logs.** Only `seriesId`, `kind`, `stage` and counts, plus one summary line per run (`closed`; `recovered` = series re-checked by the recovery pass, most of them reads only; `failed`). Never a uid, name, address or email.
+
+## Cancel callable (#46)
+`cancelSeries` in `functions/src/cancelSeries.ts`: `onCall`, region `us-west2`, `requireStudent`. Input `{seriesId}` (same 20-character pattern as `leaveRequest`); output `{}`. Owner decision 2026-12-01 (L2, no contract change): a host may cancel at any time until the series ends, including after its last trip has departed; departed trips still count (RC-23).
+
+**Authorization and the existence oracle.** The series is read first. A missing series and a caller who is not `series.hostId` get the identical answer: `not-found`, "Series not found.", no `details` (RC-01). The host comes from the stored series, never the input.
+
+**By status.**
+- `active`: `closeSeries(db, seriesId, "cancel", now)`; pending days become declined, one `series_cancelled` goes to every rider with a pending or accepted day (pending-only riders included), none to the host.
+- `cancelled`: `closeSeries` is called again and the call succeeds; a repeat finishes any chunks a crash left, or only reads.
+- `ended`: `failed-precondition`, reason `series-not-active` (PROVISIONAL, as in ADR 0010).
+- **Race with the nightly job.** `closeSeries` takes the kind from the stored status of a closed series. If it reports kind `end` (the job ended the series between the read and the close), that is also `series-not-active`, not success.
+
+**Failure.** If `closeSeries` throws (a chunk crashed), the callable returns `internal`, "Couldn't do that. Try again." The status was already flipped, so the host no longer sees the series; #47's recovery pass finishes the close within the 2-day window. A host retry also works while the callable can still read the series.
+
+**Logs.** `seriesId`, `kind`, `stage`, counts, plus `closeSeries` own lines. Never a uid.
+
+**Android.** "Cancel this series" button at the bottom of Hosted Series Details, a confirmation sheet (prototype screen 15 text), progress and a blocked double tap while the call runs. On success the host goes back to Hosting and the live listener drops the series; no extra message. `series-not-active` reads "This series is no longer active."; any other error "Couldn't do that. Try again."

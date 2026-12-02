@@ -56,6 +56,8 @@ class FirebaseHostRequestsBackend(
     override suspend fun removeRiderDay(requestId: String, weekdayId: String): HostActionResult =
         call("removeRiderDay", mapOf("requestId" to requestId, "weekday" to weekdayId))
 
+    override suspend fun cancelSeries(seriesId: String): HostActionResult = call("cancelSeries", mapOf("seriesId" to seriesId))
+
     private suspend fun call(name: String, data: Map<String, String>): HostActionResult = try {
         functions.getHttpsCallable(name).call(data).await()
         HostActionResult.Done
