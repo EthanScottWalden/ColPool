@@ -183,7 +183,7 @@ Run from the repo root in WSL, in this order:
 11. **Routes live check:** see "Routes live check" below; paste the output on #28.
 12. **Real-project app build.** Put the real `google-services.json` (git-ignored) in `android/app/`, then `./gradlew assembleDebug -Pcolpool.useEmulators=false` and install it on your phone. The phone's debug SHA-1 must be on the Places key's Android restriction, or address search fails. Debug builds show redacted error detail on screen. Create a series on the phone.
 
-Rehearsal without the real project: `(cd functions && npm run test:e2e)` runs the post-deploy check against all three emulators (CI does this), and `npm test` loads the built `lib/index.js` outside the emulator and asserts the nine function names and the region.
+Rehearsal without the real project: `(cd functions && npm run test:e2e)` runs the post-deploy check against all three emulators (CI does this), and `npm test` loads the built `lib/index.js` outside the emulator and asserts the ten function names and the region.
 
 ### Routes live check
 
