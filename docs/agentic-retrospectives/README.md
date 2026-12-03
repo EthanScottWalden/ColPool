@@ -7,6 +7,7 @@ The owner presents a weekly progress update for CSCI 5520 (Sunday deadline). Eac
 - **Write it as you go**, not at the end of the week. Add a feature row when an Issue's PR merges into `dev`, and a decision or problem when it happens.
 - **Plain language**, short enough to paste into a slide cell: about 80 characters for table cells and 1–3 sentences for boxes.
 - **Time per Issue (owner decision 2026-11-23).** The lead logs agent time for each Issue it works on. It records Pacific clock times (`date`) when it claims the Issue, at each session start and end, at the dev PR, and at the merge. Time spent waiting on the owner is left out. The owner reports any human action that takes significant time, and the lead logs that number as given. The "Who + hours" cell reads `Agent ~Xh, Ethan Yh`. An Issue worked on before 2026-11-23 has no log, so its time is rebuilt from GitHub and git timestamps and marked `(est.)`, or left as `?`.
+- Owner interventions [14] lists only interventions with a positive outcome; negative ones go in [13] or [15] (owner decision 2026-12-02).
 - **Walkthrough paths** must be real files, checked in the repo. Only add a line number after reading the file.
 - **Evidence only**, as for the rest of the file: cite PRs, commits and decisions; mark anything unverified.
 
