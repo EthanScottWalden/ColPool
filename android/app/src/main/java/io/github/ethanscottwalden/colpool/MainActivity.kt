@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ethanscottwalden.colpool.ui.ColPoolRoot
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchViewModel
 import io.github.ethanscottwalden.colpool.ui.auth.AuthViewModel
+import io.github.ethanscottwalden.colpool.ui.export.ExportViewModel
 import io.github.ethanscottwalden.colpool.ui.hosting.HostRequestsViewModel
 import io.github.ethanscottwalden.colpool.ui.riding.RidingViewModel
 import io.github.ethanscottwalden.colpool.ui.notifications.NotificationsViewModel
@@ -85,13 +86,17 @@ class MainActivity : ComponentActivity() {
         viewModelFactory { initializer { NotificationsViewModel((application as ColPoolApp).container.notificationsBackend) } }
     }
 
+    private val export: ExportViewModel by viewModels {
+        viewModelFactory { initializer { val c = (application as ColPoolApp).container; ExportViewModel(c.exportBackend, c.exportFiles) } }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
         splash.setKeepOnScreenCondition { session.state.value is SessionState.Resolving }
         setContent {
             ColPoolTheme {
-                ColPoolRoot(session, auth, onboarding, profile, editProfile, addressSearch, createSeries, review, hosting, search, details, hostRequests, notifications, riding)
+                ColPoolRoot(session, auth, onboarding, profile, editProfile, addressSearch, createSeries, review, hosting, search, details, hostRequests, notifications, riding, export)
             }
         }
     }

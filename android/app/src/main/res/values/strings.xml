@@ -110,7 +110,40 @@
     <!-- Staff -->
     <string name="staff_kicker">COLPOOL · UNIVERSITY STAFF</string>
     <string name="staff_title">Export carpool data</string>
-    <string name="staff_body">The export of scheduled student carpool trips is coming soon.</string>
+    <string name="export_signed_in">Signed in as %1$s. Choose a date range to export scheduled student carpool trips.</string>
+    <string name="export_choose_range">Choose a date range to export scheduled student carpool trips.</string>
+    <string name="export_from">From</string>
+    <string name="export_to">To</string>
+    <string name="export_date_ok">OK</string>
+    <string name="export_date_cancel">Cancel</string>
+    <string name="export_generate">Generate export</string>
+    <string name="export_generating">Generating…</string>
+    <string name="export_scheduled">Scheduled</string>
+    <string name="export_tile_rider_trips">Rider trips</string>
+    <string name="export_tile_rider_trips_sub">round trips</string>
+    <string name="export_tile_passenger_miles">Passenger mi</string>
+    <string name="export_tile_passenger_miles_sub">rider rows</string>
+    <string name="export_tile_vehicle_miles">Vehicle mi</string>
+    <string name="export_tile_vehicle_miles_sub">host rows</string>
+    <plurals name="export_rows">
+        <item quantity="one">%d row</item>
+        <item quantity="other">%d rows</item>
+    </plurals>
+    <plurals name="export_students">
+        <item quantity="one">%d student</item>
+        <item quantity="other">%d students</item>
+    </plurals>
+    <string name="export_counts">%1$s, %2$s.</string>
+    <string name="export_note">Passenger miles (riders) and vehicle miles (hosts\' cars) are listed separately, so don\'t add them together. These are scheduled trips, not verified ones.</string>
+    <string name="export_empty">No scheduled trips in this range.</string>
+    <string name="export_share">Share %1$s</string>
+    <string name="export_error_range">The From date must be on or before the To date.</string>
+    <string name="export_error_date_invalid">Those dates aren\'t valid. Choose the From and To dates again.</string>
+    <string name="export_error_future">The To date can\'t be after today. Choose today or an earlier date.</string>
+    <string name="export_error_institution">Only university staff accounts can export carpool data.</string>
+    <string name="export_error_network">Couldn\'t reach ColPool. Check your connection and try again.</string>
+    <string name="export_error_unknown">Couldn\'t create the export. Try again.</string>
+    <string name="export_error_share">Couldn\'t open the share menu. Try again.</string>
 
     <!-- Create Series (#24). Wording is provisional until the owner confirms it. -->
     <string name="series_title">Host a ride series</string>

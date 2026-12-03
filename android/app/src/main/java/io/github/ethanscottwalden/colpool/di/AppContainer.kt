@@ -10,6 +10,10 @@ import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.functions.FirebaseFunctions
 import io.github.ethanscottwalden.colpool.BuildConfig
 import io.github.ethanscottwalden.colpool.config.EmulatorConfig
+import io.github.ethanscottwalden.colpool.data.export.AndroidExportFiles
+import io.github.ethanscottwalden.colpool.data.export.ExportBackend
+import io.github.ethanscottwalden.colpool.data.export.ExportFiles
+import io.github.ethanscottwalden.colpool.data.export.FirebaseExportBackend
 import io.github.ethanscottwalden.colpool.data.notifications.FirebaseNotificationsBackend
 import io.github.ethanscottwalden.colpool.data.notifications.NotificationsBackend
 import io.github.ethanscottwalden.colpool.data.places.PlacesAutocomplete
@@ -72,4 +76,6 @@ class AppContainer(private val appContext: Context) {
     val peopleReader: PeopleReader by lazy { FirebasePeopleReader(firestore) }
     val ridingBackend: RidingBackend by lazy { FirebaseRidingBackend(firestore, functions) { auth.currentUser?.uid } }
     val notificationsBackend: NotificationsBackend by lazy { FirebaseNotificationsBackend(firestore) { auth.currentUser?.uid } }
+    val exportBackend: ExportBackend by lazy { FirebaseExportBackend(functions) { auth.currentUser?.email } }
+    val exportFiles: ExportFiles by lazy { AndroidExportFiles(appContext) }
 }
