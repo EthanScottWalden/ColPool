@@ -114,6 +114,7 @@
     <string name="export_choose_range">Choose a date range to export scheduled student carpool trips.</string>
     <string name="export_from">From</string>
     <string name="export_to">To</string>
+    <string name="export_date_cd">%1$s date, %2$s</string>
     <string name="export_date_ok">OK</string>
     <string name="export_date_cancel">Cancel</string>
     <string name="export_generate">Generate export</string>

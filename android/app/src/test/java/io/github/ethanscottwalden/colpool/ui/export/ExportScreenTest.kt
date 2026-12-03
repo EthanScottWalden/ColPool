@@ -91,6 +91,19 @@ class ExportScreenTest {
         assertEquals(1, out)
     }
 
+    @Test fun dateButtonsAnnounceLabelAndDate() {
+        show(base)
+        fun cd(tag: String) = composeRule.onNodeWithTag(tag).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription]
+        assertEquals(listOf("From date, 10/05/2026"), cd(ExportTags.From))
+        assertEquals(listOf("To date, 10/30/2026"), cd(ExportTags.To))
+    }
+
+    @Test fun errorIsAPoliteLiveRegion() {
+        show(base.copy(errorText = R.string.export_error_network))
+        val node = composeRule.onNodeWithTag(ExportTags.Error).fetchSemanticsNode()
+        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, node.config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion])
+    }
+
     @Test fun pickerOpensFromTheDateField() {
         show(base)
         composeRule.onNodeWithTag(ExportTags.From).performClick()

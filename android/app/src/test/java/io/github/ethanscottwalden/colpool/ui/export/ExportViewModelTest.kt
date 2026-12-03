@@ -33,6 +33,12 @@ class ExportViewModelTest {
 
     private val oct5 = LocalDate.of(2026, 10, 5)
 
+    @Test fun startDeletesAnyLeftoverFile() {
+        val before = files.clears
+        vm()
+        assertEquals(before + 1, files.clears)
+    }
+
     @Test fun defaultsAreFirstOfMonthToTodayWithAccountEmail() {
         val s = vm().state.value
         assertEquals(LocalDate.of(2026, 10, 1), s.from)

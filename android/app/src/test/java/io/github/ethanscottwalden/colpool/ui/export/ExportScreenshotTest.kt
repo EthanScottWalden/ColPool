@@ -48,5 +48,16 @@ class ExportScreenshotTest {
 
     @Test fun backendError() = shoot("staff_export_error", form.copy(errorText = R.string.export_error_network))
 
+    /** Font scale 1.5: tile labels wrap instead of clipping. */
+    @Test fun resultLargeFont() {
+        composeRule.setContent {
+            val d = androidx.compose.ui.platform.LocalDensity.current
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, fontScale = 1.5f)) {
+                ColPoolTheme { Content(withResult(ExportTestData.file())) }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/staff_export_result_large_font.png")
+    }
+
     @Test fun loading() = shoot("staff_export_loading", form.copy(busy = true))
 }

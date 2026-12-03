@@ -58,6 +58,8 @@ class ExportViewModel(
     /** The staff screen opened: fresh default dates (this month to today, Pacific) and the account email. */
     fun start() {
         generation++
+        // A file left in the cache by a killed process goes now.
+        files.clear()
         _state.value = initial(withEmail = true)
     }
 

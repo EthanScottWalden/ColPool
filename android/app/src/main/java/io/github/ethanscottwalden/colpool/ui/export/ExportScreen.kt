@@ -39,10 +39,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -123,12 +128,16 @@ fun ExportContent(state: ExportUiState, today: LocalDate, actions: ExportActions
                     state.email?.let { stringResource(R.string.export_signed_in, it) } ?: stringResource(R.string.export_choose_range),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DateField(R.string.export_from, state.from, !state.busy, ExportTags.From, Modifier.weight(1f)) { picking = true }
-                    DateField(R.string.export_to, state.to, !state.busy, ExportTags.To, Modifier.weight(1f)) { picking = false }
+                // Large text: the two fields stack so a date never breaks across lines.
+                val stacked = LocalDensity.current.fontScale > 1.3f
+                val fields = @Composable { m: Modifier ->
+                    DateField(R.string.export_from, state.from, !state.busy, ExportTags.From, m) { picking = true }
+                    DateField(R.string.export_to, state.to, !state.busy, ExportTags.To, m) { picking = false }
                 }
+                if (stacked) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { fields(Modifier.fillMaxWidth()) }
+                else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { fields(Modifier.weight(1f)) }
                 state.errorText?.let {
-                    Text(stringResource(it), Modifier.testTag(ExportTags.Error), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(it), Modifier.testTag(ExportTags.Error).semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 }
                 Button(onClick = actions.onGenerate, enabled = !state.busy, modifier = Modifier.fillMaxWidth().testTag(ExportTags.Generate)) {
                     Text(stringResource(if (state.busy && state.result == null) R.string.export_generating else R.string.export_generate))
@@ -171,10 +180,13 @@ fun ExportContent(state: ExportUiState, today: LocalDate, actions: ExportActions
 @Composable
 private fun DateField(label: Int, date: LocalDate, enabled: Boolean, tag: String, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier) {
-        Text(stringResource(label), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
+        val name = stringResource(label)
+        val cd = stringResource(R.string.export_date_cd, name, ExportRules.dateText(date))
+        // The button announces its own label ("From date, 10/05/2026"); the visible label is not read twice.
+        Text(name, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
         OutlinedButton(
             onClick = onClick, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().testTag(tag),
+            modifier = Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = cd },
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
         ) { Text(ExportRules.dateText(date), Modifier.fillMaxWidth(), textAlign = TextAlign.Start) }
     }
@@ -218,7 +230,7 @@ private fun Tile(label: Int, sub: Int, value: String, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontSize = 11.sp, letterSpacing = 0.sp, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
+        Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontSize = 11.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center)
         Text(stringResource(sub), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
     }
 }
