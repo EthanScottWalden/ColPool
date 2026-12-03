@@ -15,3 +15,4 @@ export { removeRiderDay } from "./removeRiderDay.js";
 export { leaveRequest } from "./leaveRequest.js";
 export { endSeries } from "./endSeries.js";
 export { cancelSeries } from "./cancelSeries.js";
+export { exportTrips } from "./exportTrips.js";
