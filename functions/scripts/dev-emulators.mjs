@@ -81,6 +81,8 @@ try {
     seeded = await runSeed("seed-dev-accounts.ts");
   }
   if (!seeded) throw new Error("seed-dev-accounts failed.");
+  // Past trips and current activity for the export and student screens. Not essential: a failure only warns.
+  if (!(await runSeed("seed-dev-activity.ts"))) console.warn("\nWARNING: seed-dev-activity failed. The accounts work, but the history and activity data is missing or partial.");
   console.log("\nEmulators are ready and seeded. Press Ctrl+C (or Stop) to shut down.");
 } catch (e) {
   console.error(`\n${e.message}`);

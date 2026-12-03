@@ -120,8 +120,28 @@ All accounts use the fake, demo-only password `demo-pass-123`. The table is prin
 | `dev.newstudent@calbaptist.edu` | Student with no starting address: Onboarding |
 | `dev.noconsent@calbaptist.edu` | Account with no consent record: blocked (RC-06) |
 | `dev.staff@calbaptist.edu` | Institution staff (`institution: true`) |
+| `dev.avery`, `dev.brandon`, `dev.chloe`, `dev.jose`, `dev.emma`, `dev.farah`, `dev.gabriel`, `dev.hannah`, `dev.isaiah`, `dev.jada`, `dev.zoe`, `dev.luca` `@calbaptist.edu` | Fully profiled students with trip history and current activity (activity seed below) |
 
 The student accounts are created through the real `signUp` callable. Seeding is `functions/scripts/seed-dev-accounts.ts`; it refuses to run unless the Auth and Firestore emulator hosts are set, every emulator host (including the Functions host, if set) is loopback, and the project is a `demo-` one.
+
+**Activity seed (`functions/scripts/seed-dev-activity.ts`, run by `npm run emulators:dev` after the accounts).** It adds 12 more fake students (`dev.avery`, `dev.brandon`, `dev.chloe`, `dev.jose`, `dev.emma`, `dev.farah`, `dev.gabriel`, `dev.hannah`, `dev.isaiah`, `dev.jada`, `dev.zoe`, `dev.luca`, all `@calbaptist.edu`, same password, full profiles and Riverside starting addresses), about 9 weeks of past trips, and current activity for `dev.student`. Past events are replayed in time order through the real handlers with an injected clock, then the timestamps each step wrote are moved to that event's time, so every doc is what the callables write. Nothing calls Maps (fake straight-line routes). `dev.newstudent`, `dev.noconsent` and `dev.staff` are untouched. Re-running skips everything already there (a series is recognized by its host and pickup spot). **In the export screen use From = today minus 63 days, To = today** (about 89 rows, 12 students). Look for these in the CSV:
+
+| Case | Where to look |
+|---|---|
+| Accepted mid-series: only later trips count | Emma Kowalski, Rider, `Demo "Lancer Lot"`: Tue 10/27 and 11/3 only (accepted after Tue 10/20) |
+| Accepted 10 minutes after that day's departure | Gabriel Santos, Rider, `Demo Pickup 01`: first counted Friday is the next one |
+| Cancelled before that morning's departure / after it | `Demo Pickup 03` (no Mon 11/2) / `Demo Pickup 08` (Tue 10/27 counts, nothing after) |
+| Left a day / removed from a day | `Demo Pickup 04`: Isaiah Brooks has no Friday after 11/6, Jada Whitfield no Wednesday after 11/4 |
+| Series spans the daylight-saving change (Sun 11/1) | `Demo "Lancer Lot"` (Tue/Thu) and the weekend series `Demo Pickup 09` |
+| End date mid-week | `Demo Pickup 04` ends Wed 11/18: no Fri 11/20 |
+| Today's trip still ahead | `Demo Pickup 11` (Zoë Whitfield host, Luca Moretti rider): today counts as scheduled |
+| Saturday and Sunday in one Monday-to-Sunday row | `Demo Pickup 09` |
+| One rider in several series in a week; host and rider in a week | Gabriel Santos (week of 10/26); Emma Kowalski (week of 11/2) |
+| No rows at all | `Demo Pickup 10` (cancelled before its first trip), `Demo Pickup 06` (no accepted rider; also a declined and a closed-pending request) |
+| Declined and pending requests do not count | Emma on `Demo Pickup 04`, Jada on `Demo Pickup 05`, Hannah on `Demo Pickup 03` |
+| CSV and Excel | José Núñez, Zoë Whitfield, Brandon O'Connor, Chloe Bennett-Hayes; a pickup with a comma and double quotes; Jada and Zoë Whitfield share a last name; Hannah signed up as "Hanna" and was renamed, the export shows "Hannah Park" |
+
+(The dates above are for a run on Thu 2026-12-03; on another day every date shifts by whole weeks, the cases stay.) Current activity for `dev.student` (series start tomorrow): accepted on Mon and Wed of an Avery Nguyen series (Friday declined), a pending request on a Chloe Bennett-Hayes series, a full Brandon O'Connor series, an open Gabriel Santos series, and a series `dev.student` hosts with Farah Haddad accepted and Emma Kowalski pending. The notifications screen is filled by those events. Emulator data is not persisted, so a new emulator run starts fresh. A re-run on a later day does not move the history forward.
 
 If the app shows the retry screen, the emulators aren't reachable or haven't finished starting. Debug builds also show the exception class and message under the generic error (`ui/ErrorDetail.kt`; emails, secrets and long tokens containing a digit are redacted); release builds never do. Debug emulator builds use a key-shaped fake API key (`"AIza"` plus 35 zeros, built at runtime in `ColPoolApp`) because the Firebase SDK rejects a non-key-shaped one on sign-up. Wait for "Emulators are ready and seeded" in the console, and check that WSL localhost forwarding works (from Windows, `http://localhost:9099` should answer).
 
