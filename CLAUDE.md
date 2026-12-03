@@ -100,6 +100,7 @@ Escalation depends on consequence, not branch. L2 and L3 apply inside `dev` too.
   Reply with A/B/..., or tell me a different direction.
   ```
 
+- **Answers:** put the answer to a human question in the last message of the turn, after any tool calls (or answer first, then start tools). Text sent alongside a tool call can scroll past unseen, especially on Remote Control. When asked about one risk, list the related ones and which fix covers which (owner decision 2026-12-03, #32).
 - **Phone notifications:** when Remote Control is connected, send a push notification (PushNotification) for every L2 and L3 escalation and when a HUMAN ACTION is ready, in addition to the in-session question (owner decision 2026-11-26).
 - **Missing permission:** say it once, clearly, then keep doing independent work:
 
