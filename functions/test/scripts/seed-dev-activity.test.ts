@@ -95,12 +95,14 @@ describe("seed-dev-activity (emulator, fixed clock Thu 2026-12-03)", () => {
   let rows: string[][] = [];
   let summary: Record<string, number> = {};
   let after1: Record<string, unknown> = {};
+  let startedAt = 0;
 
   before(async () => {
     assert.ok(process.env["FIREBASE_AUTH_EMULATOR_HOST"], "run via emulators:exec");
     await clean();
     await seedReferenceData(db);
     await seedDevAccounts({ auth, db, signUp });
+    startedAt = Date.now();
     const first = await seedDevActivity({ auth, db, signUp, now: () => NOW });
     assert.equal(first.studentsCreated.length, ACTIVITY_STUDENTS.length);
     assert.deepEqual(first.historySeries, { seeded: 11, skipped: 0 });
@@ -123,6 +125,19 @@ describe("seed-dev-activity (emulator, fixed clock Thu 2026-12-03)", () => {
     assert.deepEqual(second.historySeries, { seeded: 0, skipped: 11 });
     assert.deepEqual(second.currentSeries, { seeded: 0, skipped: 5 });
     assert.deepEqual(await snapshot(db), after1);
+    // Regression (CI): run 2 starts right after run 1, so a time-window re-stamp would catch run 1's real-clock
+    // notifications. The current-activity notifications must keep their real-clock stamps.
+    const me = (await auth.getUserByEmail("dev.student@calbaptist.edu")).uid;
+    const mine = (await db.collection("users").doc(me).collection("notifications").get()).docs;
+    assert.equal(mine.length, 5);
+    for (const d of mine) assert.ok((d.data()["createdAt"] as Timestamp).toMillis() >= startedAt, "current notification keeps its real-clock stamp");
+  });
+
+  it("repeated back-to-back runs stay unchanged", async () => {
+    for (let i = 0; i < 3; i++) {
+      await seedDevActivity({ auth, db, signUp, now: () => NOW });
+      assert.deepEqual(await snapshot(db), after1);
+    }
   });
 
   it("export over the last nine weeks (spans the 2026-11-01 daylight-saving change): totals", () => {

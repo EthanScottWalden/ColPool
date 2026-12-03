@@ -137,34 +137,49 @@ const SERIES_STAMPS = ["postedAt", "cancelledAt", "endedAt"];
 const DRAFT_STAMPS = ["reviewedAt", "createdAt", "updatedAt", "postedAt"];
 const DAY_STAMPS = ["acceptedAt", "declinedAt", "withdrawnAt", "leftAt", "removedAt"];
 
-/**
- * Only the fields the callables stamp with the server clock, and only when written since `since`
- * (so `lastDepartureAt` and earlier steps are never touched).
- */
-async function retime(db: Firestore, seriesIds: readonly string[], since: Timestamp, to: Timestamp): Promise<void> {
-  const fresh = (v: unknown): boolean => v instanceof Timestamp && v.toMillis() >= since.toMillis();
+/** What a step is allowed to re-time: stamp values (by doc path and field) and notification paths that existed before it. */
+interface StampState {
+  fields: Map<string, number>; // `${docPath}#${field}` -> millis
+  notifications: Set<string>; // doc paths
+}
+
+async function readStamps(db: Firestore, seriesIds: readonly string[]): Promise<StampState> {
+  const fields = new Map<string, number>();
+  const note = (path: string, field: string, v: unknown) => {
+    if (v instanceof Timestamp) fields.set(`${path}#${field}`, v.toMillis());
+  };
   for (const id of seriesIds) {
-    for (const [col, fields] of [[COLLECTIONS.series, SERIES_STAMPS], [COLLECTIONS.seriesDrafts, DRAFT_STAMPS]] as const) {
-      const ref = db.collection(col).doc(id);
-      const data = (await ref.get()).data();
-      if (!data) continue;
-      const upd: Record<string, Timestamp> = {};
-      for (const f of fields) if (fresh(data[f])) upd[f] = to;
-      if (Object.keys(upd).length > 0) await ref.update(upd);
+    for (const [col, names] of [[COLLECTIONS.series, SERIES_STAMPS], [COLLECTIONS.seriesDrafts, DRAFT_STAMPS]] as const) {
+      const snap = await db.collection(col).doc(id).get();
+      for (const f of names) note(snap.ref.path, f, snap.data()?.[f]);
     }
     for (const doc of (await db.collection(COLLECTIONS.requests).where("seriesId", "==", id).get()).docs) {
       const data = doc.data();
-      const upd: Record<string, Timestamp> = {};
-      if (fresh(data["createdAt"])) upd["createdAt"] = to;
+      note(doc.ref.path, "createdAt", data["createdAt"]);
       for (const [wd, day] of Object.entries((data["days"] ?? {}) as Record<string, Record<string, unknown>>)) {
-        for (const f of DAY_STAMPS) if (fresh(day[f])) upd[`days.${wd}.${f}`] = to;
+        for (const f of DAY_STAMPS) note(doc.ref.path, `days.${wd}.${f}`, day[f]);
       }
-      if (Object.keys(upd).length > 0) await doc.ref.update(upd);
     }
   }
-  for (const doc of (await db.collectionGroup("notifications").where("createdAt", ">=", since).get()).docs) {
-    await doc.ref.update({ createdAt: to });
+  const notifications = new Set((await db.collectionGroup("notifications").get()).docs.map((d) => d.ref.path));
+  return { fields, notifications };
+}
+
+/**
+ * Moves to `to` exactly the stamps and notifications this step wrote: a stamp that is new or whose value changed since
+ * `before`, and a notification doc that did not exist before. Identified by path and value, never by a time window,
+ * so nothing written by an earlier step, an earlier run or the current-activity part can be touched.
+ */
+async function retime(db: Firestore, seriesIds: readonly string[], before: StampState, to: Timestamp): Promise<void> {
+  const after = await readStamps(db, seriesIds);
+  const byDoc = new Map<string, Record<string, Timestamp>>();
+  for (const [key, ms] of after.fields) {
+    if (before.fields.get(key) === ms) continue;
+    const [path, field] = key.split("#") as [string, string];
+    byDoc.set(path, { ...(byDoc.get(path) ?? {}), [field]: to });
   }
+  for (const [path, upd] of byDoc) await db.doc(path).update(upd);
+  for (const path of after.notifications) if (!before.notifications.has(path)) await db.doc(path).update({ createdAt: to });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -400,17 +415,19 @@ export async function seedDevActivity(deps: ActivityDeps): Promise<ActivitySumma
   for (const s of hist) {
     if (skipped.has(s.scenario)) continue;
     clock.now = s.at;
-    const since = Timestamp.fromMillis(Date.now() - 1000);
-    // retime() tells "written by this step" from "written earlier" by comparing with the real clock, so an event
-    // time at or after it would be re-stamped wrongly. Fail loudly instead (the future departure of Z1 is not an event).
-    if (s.at.getTime() >= since.toMillis()) throw new ScriptError(`History event ${s.scenario} at ${s.at.toISOString()} is not earlier than the real clock; "today" must not be in the past of the real time.`);
+    // Every event must be in the past of the real clock (the future departure of Z1 is not an event).
+    if (s.at.getTime() >= Date.now()) throw new ScriptError(`History event ${s.scenario} at ${s.at.toISOString()} is not earlier than the real clock; "today" must not be in the real future.`);
+    const scope = (): string[] => (s.all ? historyKeys.map((k) => ids.get(k)).filter((x): x is string => !!x) : [ids.get(s.scenario)].filter((x): x is string => !!x));
+    const before = await readStamps(db, scope());
     try {
       await s.run();
     } catch (e) {
       const err = e as { code?: string; message?: string; details?: unknown };
       throw new ScriptError(`History step failed (${s.scenario} at ${s.at.toISOString()}): ${err.code ?? ""} ${err.message ?? e}`);
     }
-    await retime(db, s.all ? historyKeys.map((k) => ids.get(k)).filter((x): x is string => !!x) : [ids.get(s.scenario) as string], since, Timestamp.fromDate(s.at));
+    // The post step of an already-seeded scenario only discovers it: nothing was written, so nothing is re-timed.
+    if (skipped.has(s.scenario)) continue;
+    await retime(db, scope(), before, Timestamp.fromDate(s.at));
     summary.steps++;
   }
 
