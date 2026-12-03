@@ -71,6 +71,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 | Route preview | #28 (TMP-16) | Callable `routePreview`, latLng waypoints, per-leg rounding; [ADR 0008](adr/0008-route-preview.md). |
 | Post series | #30 (TMP-17) | `postSeries` callable, one transaction, idempotent on draft id; [ADR 0009](adr/0009-post-series.md). |
 | Notification records and writer | #21 | `users/{uid}/notifications`, server-rendered text, deterministic ids, read-only flip; [ADR 0005](adr/0005-notifications.md). |
+| Trip counting | #29 | pure `countSeriesTrips` in `functions/src/shared/trips/`; [ADR 0017](adr/0017-trip-counting.md). |
 | Phase 6 performance dataset size | #50 (TMP-48) | _TBD_ |
 
 ---
@@ -115,7 +116,7 @@ Each exists **exactly once**. Changing one is its own reviewed contract-change i
 | Notification writer | every function that notifies, daily job | #21 (TMP-28) |
 | Per-weekday timestamp contract (accepted / left / removed / cancelled, server timestamps; [ADR 0012](adr/0012-request-lifecycle-timestamps.md)) | lifecycle functions, trip counting | #26 (TMP-31) |
 | Seat-update path (Firestore transaction: `functions/src/shared/seats/`, [ADR 0013](adr/0013-accept-decline-seat-path.md)) | accept, decline, remove, leave, withdraw, cancel, end | inside #40 (TMP-32); extended for #41, #42 (owner decision 2026-11-29, [ADR 0014](adr/0014-remove-leave-withdraw.md)) and for the close step of cancel and end (owner decision 2026-11-30, #44, [ADR 0015](adr/0015-close-series.md)) |
-| Trip-counting module (departure-time rule; takes records, returns counted trips) | export, Phase 6 checks | #29 (TMP-41) |
+| Trip-counting module (`functions/src/shared/trips/`, pure `countSeriesTrips`; [ADR 0017](adr/0017-trip-counting.md)) | export, Phase 6 checks | #29 (TMP-41) |
 | Consent gate (rejects student accounts without a consent record) | every student-facing function | inside #14 (TMP-05) |
 
 ### 3.4 Firestore (logical entities)
