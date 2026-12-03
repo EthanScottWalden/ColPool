@@ -61,7 +61,7 @@ Branch model: `feature/*` → `dev` → `staging` → `main`.
 
 - Branch from up-to-date `dev`: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>` or `docs/<slug>`. Create it with `git fetch origin` then `git checkout -b <branch> origin/dev`; never check out the local `dev` (the sandbox's read-only `.claude` files leave a half-switched tree; `DEVELOPMENT.md` §3).
 - **All changes reach `dev` through a PR** made with the GitHub script (`node .claude/hooks/github.mjs pr-create --base dev ...`). Never push directly to `dev`. The PR body says `Closes #N`. Merge with `node .claude/hooks/github.mjs pr-merge <n>` once CI passes and the work meets §4.
-- **When a task is complete and ready for human review**, open a PR from `dev` into `staging` (`node .claude/hooks/github.mjs pr-create --base staging --head dev ...`) with a short brief (§8).
+- **When a task is complete and ready for human review**, open a PR from `dev` into `staging` (`node .claude/hooks/github.mjs pr-create --base staging --head dev ...`) with a short brief (§8). No checkboxes in PR descriptions (owner decision 2026-12-03).
 - `staging` and `main` are human-only. The agent account can't push, approve or merge there, and must not try to work around that.
 - After the human merges a promotion into `staging` or `main`, the lead opens a `docs/sync-promotions` PR that merges `staging` and `main` back into `dev`, so `dev` is never shown as behind for merge commits alone (owner decision 2026-11-17).
 - After a `feature/*`, `fix/*` or `docs/*` PR merges into `dev`, the lead deletes its branch on GitHub (`node .claude/hooks/github.mjs branch-delete <branch>`, owner decision 2026-11-12).
@@ -100,6 +100,7 @@ Escalation depends on consequence, not branch. L2 and L3 apply inside `dev` too.
   Reply with A/B/..., or tell me a different direction.
   ```
 
+- **Answers:** put the answer to a human question in the last message of the turn, after any tool calls (or answer first, then start tools). Text sent alongside a tool call can scroll past unseen, especially on Remote Control. When asked about one risk, list the related ones and which fix covers which (owner decision 2026-12-03, #32).
 - **Phone notifications:** when Remote Control is connected, send a push notification (PushNotification) for every L2 and L3 escalation and when a HUMAN ACTION is ready, in addition to the in-session question (owner decision 2026-11-26).
 - **Missing permission:** say it once, clearly, then keep doing independent work:
 
