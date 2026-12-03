@@ -6,7 +6,6 @@ import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.ethanscottwalden.colpool.ui.session.SignedOutNotice
 import io.github.ethanscottwalden.colpool.ui.shell.SessionErrorScreen
-import io.github.ethanscottwalden.colpool.ui.shell.StaffExportPlaceholder
 import io.github.ethanscottwalden.colpool.ui.theme.ColPoolTheme
 import org.junit.Rule
 import org.junit.Test
@@ -15,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Screenshot tests of sign-in routing screens. Made-up data only. Goldens: app/src/test/screenshots/auth_*.png, shell_*.png, staff_*.png */
+/** Screenshot tests of sign-in routing screens. Made-up data only. Goldens: app/src/test/screenshots/auth_*.png, shell_*.png */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w360dp-h640dp-xxhdpi", application = Application::class)
@@ -40,8 +39,6 @@ class ShellScreenshotTest {
     }
 
     @Test fun noConsentError() = shoot("auth_no_consent") { AuthContent(AuthUiState(), SignedOutNotice.NoConsent, AuthActions()) }
-
-    @Test fun staffExport() = shoot("staff_export") { StaffExportPlaceholder(onLogOut = {}) }
 
     @Test fun sessionError() = shoot("session_error") { SessionErrorScreen({}, {}) }
 }
