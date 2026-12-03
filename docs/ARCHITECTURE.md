@@ -72,6 +72,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 | Post series | #30 (TMP-17) | `postSeries` callable, one transaction, idempotent on draft id; [ADR 0009](adr/0009-post-series.md). |
 | Notification records and writer | #21 | `users/{uid}/notifications`, server-rendered text, deterministic ids, read-only flip; [ADR 0005](adr/0005-notifications.md). |
 | Trip counting | #29 | pure `countSeriesTrips` in `functions/src/shared/trips/`; [ADR 0017](adr/0017-trip-counting.md). |
+| Export | #32 (TMP-42) | `exportTrips` callable returns `{csv, fileName, summary}`; one row per student, series and Monday-Sunday week; [ADR 0018](adr/0018-institution-export.md). |
 | Phase 6 performance dataset size | #50 (TMP-48) | _TBD_ |
 
 ---
@@ -101,7 +102,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 | Remove rider / leave / withdraw | `removeRiderDay` (host only; a non-host or missing request gets the same `not-found`) and `leaveRequest` (rider only; request id built from the caller's uid) reuse the shared seat path in one transaction: seat reopens, timestamp, roster, `co:`/`req:` drops, notification (rider told of a removal; host told once per kind on leave/withdraw). `leaveRequest` targets: one day, `all`, `all-accepted` (leave every accepted day), `all-pending` (withdraw every pending day; owner decision 2026-12-01, #45). No rejoining; no time cutoff ([ADR 0014](adr/0014-remove-leave-withdraw.md)). | RC-15, RC-16, US-08, US-12 |
 | Cancel series | Status change (never delete); pending weekdays become declined (no per-weekday notifications); record cancel time; update permissions; notify every rider with a pending or accepted request (the host gets none). Shared close step: `closeSeries` ([ADR 0015](adr/0015-close-series.md)). Callable `cancelSeries`, host only, any time until the series ends ([ADR 0016](adr/0016-close-callers.md), #46). | US-06, RC-24 |
 | Daily end-of-series job | Scheduled `endSeries`, 12:05 AM America/Los_Angeles ([ADR 0016](adr/0016-close-callers.md)); marks series ended when `endDate` is before today's Pacific date, by server clock; also finishes partial staged closes (last 2 days); pending weekdays become declined; notifies the host and every rider with a pending or accepted request (one notification each, via the same `closeSeries`, [ADR 0015](adr/0015-close-series.md)); updates search fields/permissions; **idempotent**. | RC-17, INTENT §6.1 |
-| Export | Institution claim only; rejects a range whose start is after its end or whose end is after today (Pacific); builds CSV from stored records via the trip-counting module; returns the file to the app. | US-17, RC-07, RC-23 |
+| Export (`exportTrips`, [ADR 0018](adr/0018-institution-export.md)) | Institution claim only; rejects a range whose start is after its end or whose end is after today (Pacific); builds CSV from stored records via the trip-counting module; returns the file to the app. | US-17, RC-07, RC-23 |
 | Institution account script | **Developer-run, outside the app** (`functions/scripts/create-institution-account.ts`, not in `src/`; usage in `DEVELOPMENT.md`). Creates the account and sets the claim. | RC-07, #15 |
 
 ### 3.3 Shared backend modules ("contracts")
