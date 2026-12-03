@@ -59,7 +59,7 @@ Agents run Gradle through `android/scripts/sandbox-gradlew.sh <tasks>` (sandbox 
 
 Branch model: `feature/*` → `dev` → `staging` → `main`.
 
-- Branch from up-to-date `dev`: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>` or `docs/<slug>`.
+- Branch from up-to-date `dev`: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>` or `docs/<slug>`. Create it with `git fetch origin` then `git checkout -b <branch> origin/dev`; never check out the local `dev` (the sandbox's read-only `.claude` files leave a half-switched tree; `DEVELOPMENT.md` §3).
 - **All changes reach `dev` through a PR** made with the GitHub script (`node .claude/hooks/github.mjs pr-create --base dev ...`). Never push directly to `dev`. The PR body says `Closes #N`. Merge with `node .claude/hooks/github.mjs pr-merge <n>` once CI passes and the work meets §4.
 - **When a task is complete and ready for human review**, open a PR from `dev` into `staging` (`node .claude/hooks/github.mjs pr-create --base staging --head dev ...`) with a short brief (§8).
 - `staging` and `main` are human-only. The agent account can't push, approve or merge there, and must not try to work around that.

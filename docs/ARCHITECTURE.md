@@ -73,6 +73,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 | Notification records and writer | #21 | `users/{uid}/notifications`, server-rendered text, deterministic ids, read-only flip; [ADR 0005](adr/0005-notifications.md). |
 | Trip counting | #29 | pure `countSeriesTrips` in `functions/src/shared/trips/`; [ADR 0017](adr/0017-trip-counting.md). |
 | Export | #32 (TMP-42) | `exportTrips` callable returns `{csv, fileName, summary}`; one row per student, series and Monday-Sunday week; [ADR 0018](adr/0018-institution-export.md). |
+| Export screen (Android) | #36 | Date range, summary card, share via `ACTION_SEND` `text/csv` through a FileProvider limited to `cacheDir/exports/`; the file is deleted before each export, on log out and at staff screen start; no preview table, no new dependency. |
 | Phase 6 performance dataset size | #50 (TMP-48) | _TBD_ |
 
 ---
@@ -87,7 +88,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 - **Ranks search results on device** by straight-line distance from the rider's stored starting coordinates. No Maps call. (RC-19)
 - Computes the preference match percentage (formula in INTENT §6.3); it never changes result order. (RC-20, RC-21)
 - Address entry via Places autocomplete; only a chosen suggestion is accepted. (RC-13)
-- Shares the export CSV through Android's share menu. (US-17)
+- Shares the export CSV through Android's share menu, using a FileProvider limited to `cacheDir/exports/` (the file is deleted on the next export, on log out and at staff screen start). (US-17)
 - **Never** computes or supplies distances, times, seats, request states or trip counts that the backend stores. UI checks mirror backend checks for UX only.
 
 ### 3.2 Cloud Functions (backend)
