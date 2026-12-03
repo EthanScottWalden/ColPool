@@ -401,6 +401,9 @@ export async function seedDevActivity(deps: ActivityDeps): Promise<ActivitySumma
     if (skipped.has(s.scenario)) continue;
     clock.now = s.at;
     const since = Timestamp.fromMillis(Date.now() - 1000);
+    // retime() tells "written by this step" from "written earlier" by comparing with the real clock, so an event
+    // time at or after it would be re-stamped wrongly. Fail loudly instead (the future departure of Z1 is not an event).
+    if (s.at.getTime() >= since.toMillis()) throw new ScriptError(`History event ${s.scenario} at ${s.at.toISOString()} is not earlier than the real clock; "today" must not be in the past of the real time.`);
     try {
       await s.run();
     } catch (e) {
