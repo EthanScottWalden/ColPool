@@ -54,9 +54,9 @@ async function waitForPorts() {
   throw new Error(`Emulators did not answer on ports ${PORTS.join(", ")} within ${WAIT_MS / 1000}s.`);
 }
 
-function runSeed(script) {
+function runSeed(script, args = []) {
   return new Promise((ok) => {
-    const child = spawn(process.execPath, [join(functionsDir, "scripts", script)], {
+    const child = spawn(process.execPath, [join(functionsDir, "scripts", script), ...args], {
       cwd: functionsDir,
       stdio: "inherit",
       shell: false,
@@ -75,13 +75,19 @@ try {
   await waitForPorts();
   // Functions are loaded a moment after the port opens; retry the account seed once if signUp isn't ready.
   if (!(await runSeed("seed-reference-data.ts"))) throw new Error("seed-reference-data failed.");
-  let seeded = await runSeed("seed-dev-accounts.ts");
+  // dev.staff is created LAST (below): the Android build waits for it to sign in and takes that as "everything is seeded".
+  let seeded = await runSeed("seed-dev-accounts.ts", ["--skip-staff"]);
   for (let i = 0; !seeded && i < 5 && !stopping; i++) {
     await new Promise((r) => setTimeout(r, 3000));
-    seeded = await runSeed("seed-dev-accounts.ts");
+    seeded = await runSeed("seed-dev-accounts.ts", ["--skip-staff"]);
   }
   if (!seeded) throw new Error("seed-dev-accounts failed.");
-  console.log("\nEmulators are ready and seeded. Press Ctrl+C (or Stop) to shut down.");
+  // Past trips and current activity for the export and student screens. Not essential: a failure only warns.
+  // A scenario cut off half way is skipped on a re-run; fine, because emulator data is not persisted (restart for a clean seed).
+  const activityOk = await runSeed("seed-dev-activity.ts");
+  if (!(await runSeed("seed-dev-accounts.ts"))) throw new Error("seed-dev-accounts (staff account) failed.");
+  if (activityOk) console.log("\nEmulators are ready and seeded. Press Ctrl+C (or Stop) to shut down.");
+  else console.warn("\nWARNING: seed-dev-activity failed, so the history and activity data is missing or partial (the accounts work). Restart the emulators to try again. Press Ctrl+C (or Stop) to shut down.");
 } catch (e) {
   console.error(`\n${e.message}`);
   failed = true;

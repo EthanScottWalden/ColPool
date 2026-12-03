@@ -1,7 +1,7 @@
 # ADR 0018: Institution export
 
 - **Status:** Accepted for #32 (owner approved 2026-12-02).
-- **Issue:** #32 (TMP-42). Rules: US-17, RC-05, RC-07, RC-18, RC-23, RC-24, RC-28, DD-08, DD-14; POLICY §7.2 (miles), §11 (terms). The Android export screen (#36) builds on the interface below.
+- **Issue:** #32 (TMP-42). Rules: US-17, RC-05, RC-07, RC-18, RC-23, RC-24, RC-28, DD-08, DD-14; POLICY §7.2 (miles), §11 (terms). The Android export screen (#36, merged) builds on the interface below.
 - **Scope:** callable `exportTrips` (`functions/src/exportTrips.ts`), region `us-west2`. No change to the trip-counting module ([ADR 0017](0017-trip-counting.md)), the Firestore layout, Security Rules or any contract. No Maps call, no new dependency (the CSV is hand-written).
 
 ## Interface (the contract #36 builds on)
@@ -43,3 +43,4 @@ Series with `startDate <= to` (one inequality, so no composite index), then `end
 - Trips today that have not yet departed count as scheduled (the module has no clock), so exporting the same range twice on the same day can differ.
 - The open contract Issue #194 (date snapping) needs no change to the trip-counting module for this export.
 - Accepted limit: very large ranges are built in memory in one call; no paging.
+- Client (#36, no change to this contract): the app shows the summary, then shares the returned CSV as `text/csv` through a FileProvider limited to `cacheDir/exports/`. The file is deleted before each new export, on log out and when the staff screen starts. An empty range can still be exported and shared.

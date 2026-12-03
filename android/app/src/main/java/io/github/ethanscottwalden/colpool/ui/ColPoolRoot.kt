@@ -47,8 +47,9 @@ import io.github.ethanscottwalden.colpool.ui.riding.RidingViewModel
 import io.github.ethanscottwalden.colpool.ui.shell.LoadingScreen
 import io.github.ethanscottwalden.colpool.ui.shell.NOTIFICATIONS_TAB
 import io.github.ethanscottwalden.colpool.ui.shell.SessionErrorScreen
-import io.github.ethanscottwalden.colpool.ui.shell.StaffExportPlaceholder
 import io.github.ethanscottwalden.colpool.ui.shell.StudentShell
+import io.github.ethanscottwalden.colpool.ui.export.ExportScreen
+import io.github.ethanscottwalden.colpool.ui.export.ExportViewModel
 
 /** Picks the screen for the current [SessionState]. No navigation library yet. */
 @Composable
@@ -67,6 +68,7 @@ fun ColPoolRoot(
     hostRequests: HostRequestsViewModel,
     notifications: NotificationsViewModel,
     riding: RidingViewModel,
+    export: ExportViewModel,
 ) {
     val state by session.state.collectAsState()
     val authState by auth.state.collectAsState()
@@ -100,6 +102,8 @@ fun ColPoolRoot(
 
     LaunchedEffect(state) {
         if (state !is SessionState.SignedOut) auth.reset()
+        // The export holds student emails: it lives only while the staff screen is open.
+        if (state == SessionState.Staff) export.start() else export.reset()
         // Onboarding state (including the private address) never outlives the screen.
         if (state == SessionState.Onboarding) onboarding.loadOptions() else onboarding.reset()
         // Same for the own profile (address, email): loaded for the student shell only.
@@ -164,7 +168,7 @@ fun ColPoolRoot(
                 hostingTab = { HostingTab(hosting, onHostSeries = { createSeries.reset(); shellTab = HOSTING_TAB; creatingSeries = true }, modifier = it) },
             )
         }
-        SessionState.Staff -> StaffExportPlaceholder(onLogOut = { search.clearStoredPreferences(); session.logOut() })
+        SessionState.Staff -> ExportScreen(export, onLogOut = { export.reset(); search.clearStoredPreferences(); session.logOut() })
         SessionState.Error -> SessionErrorScreen(onRetry = session::retry, onLogOut = { search.clearStoredPreferences(); session.logOut() }, detail = errorDetail)
     }
     // A new notification shows over any student screen; tapping it goes to the Notifications tab.

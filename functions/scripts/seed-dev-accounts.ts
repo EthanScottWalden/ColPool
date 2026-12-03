@@ -93,9 +93,11 @@ async function ensureStartingAddress(db: Firestore, uid: string): Promise<void> 
 }
 
 /** Creates every dev account that does not exist yet. `signUp` is the real callable (injected for tests). */
-export async function seedDevAccounts(deps: { auth: Auth; db: Firestore; signUp: SignUpCall }): Promise<SeedResult[]> {
+export async function seedDevAccounts(deps: { auth: Auth; db: Firestore; signUp: SignUpCall }, opts: { skipStaff?: boolean } = {}): Promise<SeedResult[]> {
   const results: SeedResult[] = [];
   for (const a of DEV_ACCOUNTS) {
+    // The Android build treats "dev.staff can sign in" as "seeding is done", so dev-emulators.mjs creates it last.
+    if (opts.skipStaff && a.kase === "staff") continue;
     const exists = await userExists(deps.auth, a.email);
     if (a.kase === "student-onboarded" || a.kase === "student-new") {
       let uid: string;
@@ -149,13 +151,14 @@ export interface CliDeps {
 /** Returns the process exit code. */
 export async function main(argv: readonly string[], deps: CliDeps): Promise<number> {
   try {
-    if (argv.length > 0) throw new ScriptError(`Unknown argument: ${argv[0]}`);
+    const skipStaff = argv[0] === "--skip-staff" && argv.length === 1;
+    if (argv.length > 0 && !skipStaff) throw new ScriptError(`Unknown argument: ${argv[0]}`);
     const { projectId } = resolveTarget(deps.env);
     const app = deps.auth && deps.db ? undefined : initializeApp({ projectId }, `seed-dev-accounts-${Date.now()}`);
     const auth = deps.auth ?? getAuth(app);
     const db = deps.db ?? getFirestore(app!);
     const signUp = deps.signUp ?? callableSignUp(projectId, deps.env["FUNCTIONS_EMULATOR_HOST"] ?? "127.0.0.1:5001");
-    const results = await seedDevAccounts({ auth, db, signUp });
+    const results = await seedDevAccounts({ auth, db, signUp }, { skipStaff });
     for (const l of formatTable(results)) deps.out(l);
     return 0;
   } catch (e) {

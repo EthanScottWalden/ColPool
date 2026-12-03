@@ -1,14 +1,9 @@
 package io.github.ethanscottwalden.colpool.ui.shell
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,9 +46,6 @@ const val NOTIFICATIONS_BADGE_TAG = "notifications_tab_badge"
 
 /** Index of the Notifications tab in the student footer. */
 const val NOTIFICATIONS_TAB = 3
-
-/** Prototype green for the staff header (26-export-carpool-data.png); dark text on it has strong contrast. */
-private val StaffGreen = Color(0xFFCDE5C4)
 
 // Letter glyphs stand in for icons: material-icons is not an approved dependency yet.
 private enum class StudentTab(val label: Int, val glyph: String) {
@@ -127,31 +119,6 @@ fun StudentShell(
                 Text(stringResource(tab.label), style = MaterialTheme.typography.headlineMedium)
                 Text(stringResource(R.string.placeholder_coming_soon), style = MaterialTheme.typography.bodyMedium)
             }
-        }
-    }
-}
-
-/** University staff: Export Carpool Data placeholder. A header with Log out, no footer and no tabs. */
-@Composable
-fun StaffExportPlaceholder(onLogOut: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column {
-            Row(
-                Modifier.fillMaxWidth().background(StaffGreen).statusBarsPadding().padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.staff_kicker), style = MaterialTheme.typography.labelMedium)
-                    Text(stringResource(R.string.staff_title), style = MaterialTheme.typography.headlineSmall)
-                }
-                OutlinedButton(
-                    onClick = onLogOut,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
-                ) { Text(stringResource(R.string.log_out)) }
-            }
-            Text(stringResource(R.string.staff_body), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }
