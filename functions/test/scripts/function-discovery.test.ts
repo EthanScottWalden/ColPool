@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const indexJs = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "lib", "index.js");
 
 describe("function discovery (deploy rehearsal)", () => {
-  it("exports exactly cancelSeries, signUp, routePreview, postSeries, sendRequest, decideRequestDay, removeRiderDay, leaveRequest, endSeries, all in us-west2 (no ping)", () => {
+  it("exports exactly cancelSeries, signUp, routePreview, postSeries, sendRequest, decideRequestDay, removeRiderDay, leaveRequest, endSeries, exportTrips, all in us-west2 (no ping)", () => {
     const env = { ...process.env };
     delete env["FUNCTIONS_EMULATOR"];
     const script = `const m = await import(${JSON.stringify(pathToFileURL(indexJs).href)});
@@ -18,7 +18,7 @@ describe("function discovery (deploy rehearsal)", () => {
     const rows = (JSON.parse(out.trim().split("\n").pop() as string) as [string, string[] | null, string][]).sort((a, b) => a[0].localeCompare(b[0]));
     assert.deepEqual(
       rows.map((r) => r[0]),
-      ["cancelSeries", "decideRequestDay", "endSeries", "leaveRequest", "postSeries", "removeRiderDay", "routePreview", "sendRequest", "signUp"],
+      ["cancelSeries", "decideRequestDay", "endSeries", "exportTrips", "leaveRequest", "postSeries", "removeRiderDay", "routePreview", "sendRequest", "signUp"],
     );
     for (const [name, region, kind] of rows) {
       assert.deepEqual(region, ["us-west2"], `${name} region`);
