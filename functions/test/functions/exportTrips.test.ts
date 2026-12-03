@@ -234,5 +234,7 @@ describe("csvField", () => {
     assert.equal(csvField("a\r\nb\u0000c\td"), '"a  b c d"');
     for (const s of ["=1", "+1", "-1", "@x", "\tx", "\rx"]) assert.equal(csvField(s), `"'${s.replace(/[\t\r]/, " ")}"`);
     assert.equal(csvField("ok-1"), '"ok-1"');
+    // A trigger hidden behind leading whitespace or a line break is still caught.
+    for (const s of ["\n=1+1", " =1", "\r\n@x", "  -2"]) assert.equal(csvField(s), `"'${s.replace(/[\r\n]/g, " ")}"`);
   });
 });

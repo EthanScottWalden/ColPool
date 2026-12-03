@@ -34,7 +34,7 @@ The claim is checked directly (present with any value, as in `requireStudent`); 
 - Sort: week start, student last name, first name, series id, role (Host before Rider). Names compare with `Intl.Collator("en-US")`; the user id breaks ties.
 
 ## Injection hardening
-Every field is quoted and `"` doubled. Control characters (including CR and LF) inside a value become a space. A text cell, email included, that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` (checked before the control-character replacement). Logs carry counts only (series, rows, students), never names or emails.
+Every field is quoted and `"` doubled. Control characters (including CR and LF) inside a value become a space. A text cell, email included, that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'`. So does a value whose first visible character, after control characters become spaces and leading spaces are skipped, is one of those (for example a line break then `=1+1`), so a hidden trigger cannot reach the cell (verifier note, #32). Logs carry counts only (series, rows, students), never names or emails.
 
 ## Reads
 Series with `startDate <= to` (one inequality, so no composite index), then `endDate >= from` in memory; requests with `seriesId ==` per series; profiles and users with `getAll` in batches of 300. Series of any status are read, since a cancelled series still has counted trips.

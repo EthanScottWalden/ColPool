@@ -61,9 +61,14 @@ const REQUEST_LOAD_BATCH = 20;
 
 /** One quoted CSV field: formula-hardened, control characters replaced by a space, quotes doubled. */
 export function csvField(value: string): string {
-  let v = value;
-  if (v.length > 0 && FORMULA_START.has(v[0] as string)) v = `'${v}`;
-  v = v.replace(CONTROL_CHARS, " ");
+  // Prefix ' when the raw value starts with a trigger, or when the value starts with one after
+  // control characters become spaces and leading spaces are skipped (e.g. "\n=1+1").
+  const cleaned = value.replace(CONTROL_CHARS, " ");
+  const firstVisible = cleaned.trimStart()[0];
+  const formulaLike =
+    (value.length > 0 && FORMULA_START.has(value[0] as string)) ||
+    (firstVisible !== undefined && FORMULA_START.has(firstVisible));
+  const v = formulaLike ? `'${cleaned}` : cleaned;
   return `"${v.replace(/"/g, '""')}"`;
 }
 

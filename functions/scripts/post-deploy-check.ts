@@ -217,12 +217,12 @@ export async function layerA(cfg: Config, run: Runner): Promise<void> {
   }
 
   if (cfg.firestoreOnly) {
-    for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries", "signUp"]) run.skip(`Anonymous call to ${fn}`, "--firestore-only");
+    for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries", "exportTrips", "signUp"]) run.skip(`Anonymous call to ${fn}`, "--firestore-only");
     return;
   }
   const call = (fn: string, exp: Expectation, what: string) =>
     run.expect(what, cfg.functionUrl(fn), { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ data: {} }) }, exp);
-  for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries"]) {
+  for (const fn of ["routePreview", "postSeries", "sendRequest", "decideRequestDay", "removeRiderDay", "leaveRequest", "cancelSeries", "exportTrips"]) {
     await call(fn, { http: 401, grpc: "UNAUTHENTICATED" }, `Anonymous call to ${fn} is refused`);
   }
   // signUp validates the input before createUser (functions/src/signUp.ts), so an empty body creates no account.
