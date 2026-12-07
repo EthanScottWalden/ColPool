@@ -59,9 +59,57 @@ class CreateSeriesViewModelTest {
         vm.selectDay(SeriesWeekday.Wed)
         vm.toggleWeekday(SeriesWeekday.Wed)
         assertEquals(SeriesWeekday.Mon, vm.state.value.activeDay)
-        assertFalse(SeriesWeekday.Wed in vm.state.value.days)
+        assertFalse(SeriesWeekday.Wed in vm.state.value.weekdays)
         vm.toggleWeekday(SeriesWeekday.Mon)
         assertNull(vm.state.value.activeDay)
+    }
+
+    @Test fun unselectingADayKeepsItsSetupAndReselectRestoresIt() {
+        val vm = filledVm()
+        val stop = SeriesTestData.stop()
+        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, stop)
+        val before = vm.state.value.day(SeriesWeekday.Mon)
+        vm.toggleWeekday(SeriesWeekday.Mon)
+        assertFalse(SeriesWeekday.Mon in vm.state.value.weekdays)
+        assertEquals(before, vm.state.value.days[SeriesWeekday.Mon])
+        // Hidden days can't be edited.
+        vm.setDepartTime(SeriesWeekday.Mon, Direction.ToCampus, 600)
+        assertEquals(before, vm.state.value.day(SeriesWeekday.Mon))
+        vm.toggleWeekday(SeriesWeekday.Mon)
+        assertEquals(SeriesWeekday.Mon, vm.state.value.activeDay)
+        assertEquals(before, vm.state.value.day(SeriesWeekday.Mon))
+        assertEquals(listOf(stop), vm.state.value.day(SeriesWeekday.Mon).toCampus.stops)
+    }
+
+    @Test fun onlySelectedDaysAreCheckedAndPosted() {
+        val vm = filledVm()
+        // Wednesday is set up but left incomplete, then unselected: it must not block or be sent.
+        vm.toggleWeekday(SeriesWeekday.Wed)
+        vm.setDepartTime(SeriesWeekday.Wed, Direction.ToCampus, 480)
+        vm.toggleWeekday(SeriesWeekday.Wed)
+        assertTrue(SeriesChecks.run(vm.state.value, TODAY).isEmpty())
+        vm.submit()
+        val sent = backend.calls.single()
+        assertEquals(listOf("mon"), sent["weekdays"])
+        assertEquals(setOf("mon"), (sent["days"] as Map<*, *>).keys)
+        // Selecting it again brings its kept time back, and its missing fields block the post.
+        vm.toggleWeekday(SeriesWeekday.Wed)
+        assertEquals(480, vm.state.value.day(SeriesWeekday.Wed).toCampus.departMinutes)
+        assertTrue(SeriesChecks.run(vm.state.value, TODAY).any { it.path == "days.wed.toCampus.campusPointId" })
+    }
+
+    @Test fun stopMinutesChangeAfterTheStopIsAdded() {
+        val vm = filledVm()
+        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(minutes = 5))
+        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, minutes = 3))
+        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 1, 15)
+        val stops = vm.state.value.day(SeriesWeekday.Mon).toCampus.stops
+        assertEquals(listOf(5, 15), stops.map { it.minutes })
+        assertEquals(SeriesTestData.GAS_STATION, stops[1].address)
+        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 0, 500)
+        assertEquals(120, vm.state.value.day(SeriesWeekday.Mon).toCampus.stops[0].minutes)
+        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 9, 10)
+        assertEquals(2, vm.state.value.day(SeriesWeekday.Mon).toCampus.stops.size)
     }
 
     @Test fun limitsAreEnforcedWhileTyping() {

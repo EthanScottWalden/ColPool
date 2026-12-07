@@ -1,6 +1,7 @@
 package io.github.ethanscottwalden.colpool.ui.series
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
@@ -30,6 +33,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
@@ -67,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.ui.hosting.Header
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.data.places.SelectedAddress
 import io.github.ethanscottwalden.colpool.data.series.CampusPoint
 import io.github.ethanscottwalden.colpool.data.series.SeriesError
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchSheet
@@ -90,6 +96,10 @@ object SeriesTags {
     fun weekday(w: SeriesWeekday) = "series_weekday_${w.id}"
     fun addStop(d: Direction) = "series_add_stop_${d.id}"
     fun depart(d: Direction) = "series_depart_${d.id}"
+    fun editDay(w: SeriesWeekday) = "series_edit_day_${w.id}"
+    fun changeStopTime(d: Direction, index: Int) = "series_change_stop_time_${d.id}_$index"
+    const val StopMinutes = "series_stop_minutes"
+    const val StopTimeConfirm = "series_stop_time_confirm"
     fun campusPoint(d: Direction, id: String) = "series_campus_${d.id}_$id"
 }
 
@@ -107,6 +117,7 @@ class CreateSeriesActions(
     val onCampusPoint: (SeriesWeekday, Direction, String) -> Unit = { _, _, _ -> },
     val onAddStop: (SeriesWeekday, Direction) -> Unit = { _, _ -> },
     val onRemoveStop: (SeriesWeekday, Direction, Int) -> Unit = { _, _, _ -> },
+    val onStopMinutes: (SeriesWeekday, Direction, Int, Int) -> Unit = { _, _, _, _ -> },
     val onRetryCampusPoints: () -> Unit = {},
     val onContinue: () -> Unit = {},
 )
@@ -132,7 +143,8 @@ fun CreateSeriesScreen(
     var sheetPickup by rememberSaveable { mutableStateOf(false) }
     var stopDay by rememberSaveable { mutableStateOf<String?>(null) }
     var stopDir by rememberSaveable { mutableStateOf<String?>(null) }
-    var stopMinutes by rememberSaveable { mutableStateOf(DEFAULT_STOP_MINUTES.toString()) }
+    // The place chosen in the sheet; its minutes are set next, then the stop is added (#192).
+    var pendingStop by remember { mutableStateOf<SelectedAddress?>(null) }
     val stopTarget = SeriesWeekday.fromId(stopDay)?.let { d -> Direction.fromId(stopDir)?.let { SheetTarget.Stop(d, it) } }
 
     LaunchedEffect(Unit) { if (state.campusStatus != OptionsStatus.Loaded) viewModel.loadCampusPoints() }
@@ -156,8 +168,9 @@ fun CreateSeriesScreen(
             onSelectDay = viewModel::selectDay,
             onDepartTime = viewModel::setDepartTime,
             onCampusPoint = viewModel::setCampusPoint,
-            onAddStop = { w, d -> addressSearch.startNewEntry(); stopMinutes = DEFAULT_STOP_MINUTES.toString(); stopDay = w.id; stopDir = d.id },
+            onAddStop = { w, d -> addressSearch.startNewEntry(); pendingStop = null; stopDay = w.id; stopDir = d.id },
             onRemoveStop = viewModel::removeStop,
+            onStopMinutes = viewModel::setStopMinutes,
             onRetryCampusPoints = viewModel::loadCampusPoints,
             onContinue = viewModel::submit,
         ),
@@ -171,16 +184,21 @@ fun CreateSeriesScreen(
             notice = { PublicPlaceNote(stringResource(R.string.series_pickup_hint)) },
         )
     }
-    if (stopTarget != null) {
+    if (stopTarget != null && pendingStop == null) {
         AddressSearchSheet(
             title = stringResource(R.string.series_add_stop_title),
             viewModel = addressSearch,
-            onConfirm = {
-                viewModel.addStop(stopTarget.day, stopTarget.dir, StopForm(it, parseStopMinutes(stopMinutes)))
-                stopDay = null; stopDir = null
-            },
+            onConfirm = { pendingStop = it },
             onDismiss = { stopDay = null; stopDir = null },
-            notice = { AddStopNotice(stopMinutes) { stopMinutes = it } },
+            notice = { AddStopNotice() },
+        )
+    }
+    val place = pendingStop
+    if (stopTarget != null && place != null) {
+        StopTimeDialog(
+            place = place.text, initialMinutes = DEFAULT_STOP_MINUTES, confirmLabel = R.string.series_stop_add_confirm,
+            onConfirm = { viewModel.addStop(stopTarget.day, stopTarget.dir, StopForm(place, it)); pendingStop = null; stopDay = null; stopDir = null },
+            onDismiss = { pendingStop = null; stopDay = null; stopDir = null },
         )
     }
 }
@@ -190,25 +208,44 @@ private const val DEFAULT_STOP_MINUTES = 5
 /** Blank counts as 0 minutes; digits beyond 120 are refused as typed, so the result is always 0..120. */
 fun parseStopMinutes(text: String): Int = (text.trim().toIntOrNull() ?: 0).coerceIn(SeriesLimits.STOP_MINUTES_MIN, SeriesLimits.STOP_MINUTES_MAX)
 
-/** The minutes field and the stops note, shown above the address search in the Add a stop sheet. */
+/** The stops note, shown above the address search in the Add a stop sheet. Minutes are set after the place is chosen. */
 @Composable
-fun AddStopNotice(minutes: String, onMinutes: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        PublicPlaceNote(stringResource(R.string.series_stop_note))
-        Text(stringResource(R.string.series_stop_minutes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
-        OutlinedTextField(
-            value = minutes,
-            onValueChange = { v ->
-                val digits = v.filter { it in '0'..'9' }.take(3)
-                // A value above 120 is refused as typed (RC-30).
-                if (digits.isEmpty() || digits.toInt() <= SeriesLimits.STOP_MINUTES_MAX) onMinutes(digits)
-            },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.width(160.dp).testTag("series_stop_minutes"),
-        )
-        Text(stringResource(R.string.series_stop_minutes_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+fun AddStopNotice() {
+    PublicPlaceNote(stringResource(R.string.series_stop_note))
+}
+
+/**
+ * Sets the minutes at a stop: after a place is chosen (before the stop is added) and on an added stop (without deleting it).
+ * Blank counts as 0; values above 120 are refused as typed (RC-30).
+ */
+@Composable
+fun StopTimeDialog(place: String, initialMinutes: Int, @StringRes confirmLabel: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
+    var minutes by remember { mutableStateOf(initialMinutes.toString()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.series_stop_time_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(place, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.series_stop_minutes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                OutlinedTextField(
+                    value = minutes,
+                    onValueChange = { v ->
+                        val digits = v.filter { it in '0'..'9' }.take(3)
+                        if (digits.isEmpty() || digits.toInt() <= SeriesLimits.STOP_MINUTES_MAX) minutes = digits
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.width(160.dp).testTag(SeriesTags.StopMinutes),
+                )
+                Text(stringResource(R.string.series_stop_minutes_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(parseStopMinutes(minutes)) }, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.StopTimeConfirm)) { Text(stringResource(confirmLabel)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.series_cancel)) } },
+    )
 }
 
 @Composable
@@ -223,6 +260,7 @@ private fun PublicPlaceNote(text: String) {
 fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: CreateSeriesActions, modifier: Modifier = Modifier) {
     var datePicker by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
     var timePicker by remember { mutableStateOf<Pair<SeriesWeekday, Direction>?>(null) }
+    var editingStop by remember { mutableStateOf<Triple<SeriesWeekday, Direction, Int>?>(null) }
     val lessCd = stringResource(R.string.series_riders_less)
     val moreCd = stringResource(R.string.series_riders_more)
     val boxErrors = state.errors.filter { it.path.isEmpty() || !SeriesErrorText.hasInlineSpot(it.path) }
@@ -291,6 +329,7 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
                 ErrorsAt(state, "vehicle")
 
                 FormLabel(R.string.series_weekdays)
+                Text(stringResource(R.string.series_weekdays_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     SeriesWeekday.entries.forEach { w ->
                         DayChip(
@@ -306,7 +345,7 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
 
                 val active = state.activeDay?.takeIf { it in state.weekdays }
                 if (active != null) {
-                    ScheduleCard(state, active, actions, onPickTime = { w, d -> timePicker = w to d })
+                    ScheduleCard(state, active, actions, onPickTime = { w, d -> timePicker = w to d }, onEditStop = { w, d, i -> editingStop = Triple(w, d, i) })
                 }
 
                 Button(
@@ -341,6 +380,15 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
             },
             dismissButton = { TextButton(onClick = { datePicker = null }) { Text(stringResource(R.string.series_cancel)) } },
         ) { DatePicker(pickerState) }
+    }
+
+    editingStop?.let { (w, d, i) ->
+        val stop = state.day(w).leg(d).stops.getOrNull(i)
+        if (stop == null) editingStop = null else StopTimeDialog(
+            place = stop.address.text, initialMinutes = stop.minutes, confirmLabel = R.string.series_stop_save,
+            onConfirm = { actions.onStopMinutes(w, d, i, it); editingStop = null },
+            onDismiss = { editingStop = null },
+        )
     }
 
     timePicker?.let { (w, d) ->
@@ -400,31 +448,31 @@ private fun PickerButton(text: String?, placeholder: String, isError: Boolean, o
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScheduleCard(state: CreateSeriesUiState, active: SeriesWeekday, actions: CreateSeriesActions, onPickTime: (SeriesWeekday, Direction) -> Unit) {
+private fun ScheduleCard(state: CreateSeriesUiState, active: SeriesWeekday, actions: CreateSeriesActions, onPickTime: (SeriesWeekday, Direction) -> Unit, onEditStop: (SeriesWeekday, Direction, Int) -> Unit) {
     Card(Modifier.fillMaxWidth().padding(top = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.series_schedule_title, stringResource(active.fullName)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            HorizontalDivider()
+            Text(stringResource(R.string.series_edit_days_title), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 SeriesWeekday.entries.forEach { w ->
-                    val on = w in state.weekdays
-                    DayChip(
-                        selected = w == active, enabled = on, onClick = { actions.onSelectDay(w) },
-                        title = stringResource(w.shortName),
-                        sub = if (on) stringResource(if (state.day(w).complete) R.string.series_day_done else R.string.series_day_todo) else null,
-                        modifier = Modifier.weight(1f),
-                        role = Role.Tab,
+                    EditDayButton(
+                        day = w, active = w == active, enabled = w in state.weekdays,
+                        status = if (w in state.weekdays) stringResource(if (state.day(w).complete) R.string.series_day_done else R.string.series_day_todo) else null,
+                        onClick = { actions.onSelectDay(w) }, modifier = Modifier.weight(1f),
                     )
                 }
             }
+            HorizontalDivider()
             ErrorsAt(state, "days.${active.id}")
-            Direction.entries.forEach { dir -> LegSection(state, active, dir, actions, onPickTime) }
+            Direction.entries.forEach { dir -> LegSection(state, active, dir, actions, onPickTime, onEditStop) }
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun LegSection(state: CreateSeriesUiState, w: SeriesWeekday, dir: Direction, actions: CreateSeriesActions, onPickTime: (SeriesWeekday, Direction) -> Unit) {
+private fun LegSection(state: CreateSeriesUiState, w: SeriesWeekday, dir: Direction, actions: CreateSeriesActions, onPickTime: (SeriesWeekday, Direction) -> Unit, onEditStop: (SeriesWeekday, Direction, Int) -> Unit) {
     val leg = state.day(w).leg(dir)
     val base = "days.${w.id}.${dir.id}"
     val toCampus = dir == Direction.ToCampus
@@ -458,6 +506,7 @@ private fun LegSection(state: CreateSeriesUiState, w: SeriesWeekday, dir: Direct
                         Text(stop.address.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.series_stop_summary, stop.minutes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    TextButton(onClick = { onEditStop(w, dir, i) }, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.changeStopTime(dir, i))) { Text(stringResource(R.string.series_stop_change_time)) }
                     IconButton(onClick = { actions.onRemoveStop(w, dir, i) }, modifier = Modifier.semantics { contentDescription = removeCd }) { Text("✕") }
                 }
             }
@@ -508,5 +557,29 @@ internal fun DayChip(
             if (sub != null && subMaxLines > 1) Text(sub, maxLines = subMaxLines, textAlign = androidx.compose.ui.text.style.TextAlign.Center, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp, lineHeight = 12.sp))
             else if (sub != null) Text(sub, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp))
         }
+    }
+}
+
+
+/**
+ * Opens one day's plan. Deliberately unlike [DayChip]: a pill outline button worded "Edit", never filled with the
+ * primary colour that marks a chosen day. Unselected days are disabled (their setup is kept but hidden). 48dp minimum.
+ */
+@Composable
+private fun EditDayButton(day: SeriesWeekday, active: Boolean, enabled: Boolean, status: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(stringResource(R.string.series_edit_day_verb), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
+            Text(stringResource(day.shortName), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            if (status != null) Text(status, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false)
+        }
+    }
+    val m = modifier.heightIn(min = 56.dp).testTag(SeriesTags.editDay(day))
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 2.dp, vertical = 4.dp)
+    val a11y = stringResource(R.string.series_edit_day_cd, stringResource(day.fullName))
+    if (active) {
+        FilledTonalButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(50), contentPadding = pad, modifier = m.semantics { contentDescription = a11y; selected = true }, content = content)
+    } else {
+        OutlinedButton(onClick = onClick, enabled = enabled, shape = RoundedCornerShape(50), contentPadding = pad, modifier = m.semantics { contentDescription = a11y; selected = false }, content = content)
     }
 }
