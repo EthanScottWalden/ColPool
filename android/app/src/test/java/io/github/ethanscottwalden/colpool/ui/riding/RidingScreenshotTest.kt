@@ -32,6 +32,10 @@ class RidingScreenshotTest {
         StudentShell(searchTab = {}, profileTab = {}, hostingTab = {}, initialTab = 2, ridingTab = { RidingListContent(RidingStates.list(), RidingActions(), it) })
     }
 
+    @Test fun listMixed() = shoot("riding_list_partly_accepted") {
+        StudentShell(searchTab = {}, profileTab = {}, hostingTab = {}, initialTab = 2, ridingTab = { RidingListContent(RidingStates.listMixed(), RidingActions(), it) })
+    }
+
     @Test fun empty() = shoot("riding_empty") {
         StudentShell(searchTab = {}, profileTab = {}, hostingTab = {}, initialTab = 2, ridingTab = { RidingListContent(RidingStates.empty(), RidingActions(), it) })
     }
