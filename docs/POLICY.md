@@ -75,7 +75,7 @@ A user can always see their own profile. They can see another student's profile 
 ### 4.2 Posting rules
 
 - Every field except stops is required. (RC-12)
-- Start date not in the past; end date not before start; at least one date in range falls on a chosen weekday. (US-03)
+- Start date not in the past; end date not before start; at least one date in range falls on a chosen weekday. The saved start and end are the first and last riding days in the entered range, shown on Review before posting. (US-03, RC-12)
 - On each weekday, leaving campus must be no earlier than the expected arrival at campus. (US-03)
 - **Hosting limits:** at most **five** active series per host, and no two active series of theirs may share a ride date on the same weekday (see RC-32 below). Back-to-back series (e.g. one per semester) may reuse weekdays. Cancelled and ended series don't count. (RC-31)
 - A host can't post a series on a weekday they are accepted on as a rider in another series on a shared ride date. (RC-32)
@@ -102,7 +102,7 @@ A user can always see their own profile. They can see another student's profile 
 
 ## 6. Requests, seats and riding
 
-- **Decisions are per weekday.** Seats are tracked per weekday; hosts accept or decline each requested weekday separately; riders leave or withdraw one weekday at a time (or all at once). Deciding one weekday never changes the others, except for the automatic declines below. (DD-05, US-08)
+- **Decisions are per weekday.** Seats are tracked per weekday; hosts accept or decline each requested weekday separately (the app can send every pending weekday of a request in one tap, but the backend still decides and checks each weekday on its own; a refused weekday doesn't stop the others); riders leave or withdraw one weekday at a time (or all at once). Deciding one weekday never changes the others, except for the automatic declines below. (DD-05, US-08)
 - **One request per series, ever.** A rider lists all wanted weekdays in a single request. They can never send a second request to that series, and can never rejoin a weekday they withdrew, left, were removed from, or were declined for (including automatically). (RC-16, DD-13, RISK-10)
 - A request can be sent only if every chosen weekday has an open seat and trips left, no chosen weekday conflicts with the rider's schedule (below), and the series isn't the rider's own. A series that has already started can be requested. (US-11)
 - A weekday can be accepted only if it has an open seat, trips left and no schedule conflict. Accepting takes one seat; leaving or removal frees exactly one. (US-08, US-12)
