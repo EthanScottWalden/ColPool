@@ -101,7 +101,10 @@ describe("postSeries", () => {
     assert.equal(doc.status, "active");
     assert.equal(doc.inputHash, draft.inputHash);
     assert.deepEqual(doc.pickupSpot, s.pickupSpot);
-    for (const k of ["startDate", "endDate", "priceDollars", "vehicle", "maxRiders", "weekdays"] as const) assert.deepEqual(doc[k], s[k]);
+    // Mon+Wed entered 2026-11-23 to 2026-12-18: the saved end date is the last riding day, Wed 12-16.
+    assert.equal(doc.startDate, "2026-11-23");
+    assert.equal(doc.endDate, "2026-12-16");
+    for (const k of ["priceDollars", "vehicle", "maxRiders", "weekdays"] as const) assert.deepEqual(doc[k], s[k]);
     for (const wd of ["mon", "wed"] as const) {
       assert.deepEqual(doc.days[wd].toCampus, { ...s.days[wd]!.toCampus, route: draft.route[wd].toCampus });
       assert.deepEqual(doc.days[wd].fromCampus, { ...s.days[wd]!.fromCampus, route: draft.route[wd].fromCampus });
@@ -115,10 +118,40 @@ describe("postSeries", () => {
 
     for (const wd of ["mon", "wed"] as Weekday[]) {
       assert.deepEqual((st.schedule as any).entries[scheduleEntryKey(id, wd)], {
-        seriesId: id, weekday: wd, role: "host", state: "hosting", startDate: s.startDate, endDate: s.endDate,
+        seriesId: id, weekday: wd, role: "host", state: "hosting", startDate: doc.startDate, endDate: doc.endDate,
       });
     }
     assert.deepEqual(st.access, { activeHostedSeries: { [id]: true } });
+  });
+
+  it("saves the snapped dates the review stored, and the hash still matches (RC-12)", async () => {
+    const auth = await student();
+    // Tue/Thu entered Mon 2026-11-23 to Fri 2026-12-18: saved as Tue 11-24 to Thu 12-17.
+    const s = series({
+      weekdays: ["tue", "thu"],
+      days: { tue: { toCampus: leg("07:30"), fromCampus: leg("12:00") }, thu: { toCampus: leg("07:30"), fromCampus: leg("12:00") } },
+    });
+    const pv = await preview(req(auth, { series: s }));
+    const draft = (await snap(`seriesDrafts/${pv.draftId}`)) as any;
+    assert.equal(draft.input.startDate, "2026-11-24");
+    assert.equal(draft.input.endDate, "2026-12-17");
+    assert.equal(pv.inputHash, hashSeriesInput(draft.input));
+
+    // Posting the raw entry and posting the snapped draft input both match the draft.
+    const out = await post(req(auth, { draftId: pv.draftId, series: s }));
+    assert.equal(out.alreadyPosted, false);
+    const doc = (await snap(`series/${pv.draftId}`)) as any;
+    assert.equal(doc.startDate, "2026-11-24");
+    assert.equal(doc.endDate, "2026-12-17");
+    assert.equal(doc.inputHash, pv.inputHash);
+    const sched = (await snap(`schedules/${auth!.uid}`)) as any;
+    assert.equal(sched.entries[scheduleEntryKey(pv.draftId, "tue")].startDate, "2026-11-24");
+    assert.equal(sched.entries[scheduleEntryKey(pv.draftId, "thu")].endDate, "2026-12-17");
+    // Last Thursday departure uses the snapped end date.
+    assert.equal(doc.lastDepartureAt.thu.toDate().toISOString(), "2026-12-17T15:30:00.000Z");
+
+    const again = await post(req(auth, { draftId: pv.draftId, series: draft.input }));
+    assert.equal(again.alreadyPosted, true);
   });
 
   it("lastDepartureAt follows daylight-saving time (series ending Mon 2026-11-02 vs earlier)", async () => {

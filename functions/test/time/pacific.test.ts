@@ -6,6 +6,7 @@ import {
   computeLastDepartureAt,
   hasTripsLeft,
   isLocalTime,
+  firstDateOnWeekday,
   lastDateOnWeekday,
   pacificDateOf,
   pacificInstant,
@@ -88,6 +89,28 @@ describe("rangesOverlap", () => {
   it("is false for disjoint ranges and true for containment", () => {
     assert.equal(rangesOverlap(r("2026-03-01", "2026-03-09"), r("2026-03-10", "2026-03-20")), false);
     assert.equal(rangesOverlap(r("2026-03-01", "2026-03-31"), r("2026-03-10", "2026-03-11")), true);
+  });
+});
+
+describe("firstDateOnWeekday", () => {
+  it("uses the later matching date when the start date is another weekday", () => {
+    // 2026-03-02 is a Monday. First Wednesday in range is 03-04; Monday itself is 03-02.
+    assert.equal(firstDateOnWeekday("2026-03-02", "2026-03-13", "wed"), "2026-03-04");
+    assert.equal(firstDateOnWeekday("2026-03-02", "2026-03-13", "mon"), "2026-03-02");
+    assert.equal(firstDateOnWeekday("2026-03-03", "2026-03-13", "mon"), "2026-03-09");
+  });
+  it("is null when the weekday does not occur in range or the range is reversed", () => {
+    assert.equal(firstDateOnWeekday("2026-03-09", "2026-03-10", "fri"), null);
+    assert.equal(firstDateOnWeekday("2026-03-10", "2026-03-09", "mon"), null);
+  });
+  it("handles a one-day range, a year boundary and the DST days", () => {
+    assert.equal(firstDateOnWeekday("2026-03-09", "2026-03-09", "mon"), "2026-03-09");
+    assert.equal(firstDateOnWeekday("2026-12-29", "2027-01-10", "fri"), "2027-01-01");
+    assert.equal(firstDateOnWeekday("2026-03-06", "2026-03-20", "sun"), "2026-03-08"); // spring forward
+    assert.equal(firstDateOnWeekday("2026-10-30", "2026-11-10", "sun"), "2026-11-01"); // fall back
+  });
+  it("rejects a malformed date", () => {
+    assert.throws(() => firstDateOnWeekday("2026-3-1", "2026-03-09", "mon"));
   });
 });
 

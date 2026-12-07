@@ -42,7 +42,7 @@ object ReviewTestData {
     val CHEVRON = "Chevron, 1500 Magnolia Ave, Riverside, CA"
     const val PICKUP = "Norco Towne Center, Hamner Ave, Norco, CA"
 
-    /** Wednesday has one stop each way; Monday none. Matches the prototype's shape, not its numbers. */
+    /** Mon/Wed series; dates are the snapped first and last riding days (ADR 0019), e.g. entered up to Fri Jan 29, saved as Wed Jan 27. Wednesday has one stop each way; Monday none. Matches the prototype's shape, not its numbers. */
     fun doc(
         wed: Pair<Pair<Map<String, Any>, Map<String, Any>>, Pair<Map<String, Any>, Map<String, Any>>> = oneStopEachWay(),
         mon: Pair<Pair<Map<String, Any>, Map<String, Any>>, Pair<Map<String, Any>, Map<String, Any>>> = noStops(),
@@ -53,7 +53,7 @@ object ReviewTestData {
         "input" to mapOf(
             "pickupSpot" to address(PICKUP),
             "startDate" to "2026-12-02",
-            "endDate" to "2027-01-29",
+            "endDate" to "2027-01-27",
             "priceDollars" to 5,
             "vehicle" to "Blue 2017 Honda Fit",
             "maxRiders" to 2,
