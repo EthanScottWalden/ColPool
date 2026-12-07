@@ -41,12 +41,16 @@ class FakeHostRequestsBackend : HostRequestsBackend {
     /** Each call made: `decide:<requestId>:<weekday>:<accept|decline>` or `remove:<requestId>:<weekday>`. */
     val calls = mutableListOf<String>()
     var actionResult: HostActionResult = HostActionResult.Done
+    /** Per-weekday answers for [decideDay] (else [actionResult]), and a hook run at the start of each call. */
+    val dayResults = mutableMapOf<String, HostActionResult>()
+    var onDecide: ((String) -> Unit)? = null
     var actionGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
     override suspend fun decideDay(requestId: String, weekdayId: String, accept: Boolean): HostActionResult {
         calls += "decide:$requestId:$weekdayId:${if (accept) "accept" else "decline"}"
+        onDecide?.invoke(weekdayId)
         actionGate?.await()
-        return actionResult
+        return dayResults[weekdayId] ?: actionResult
     }
 
     override suspend fun removeRiderDay(requestId: String, weekdayId: String): HostActionResult {

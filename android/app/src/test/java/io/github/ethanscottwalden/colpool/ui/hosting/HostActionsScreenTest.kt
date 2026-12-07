@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -112,6 +114,52 @@ class HostActionsScreenTest {
         show(HostActionsTestData.pending().copy(errorText = io.github.ethanscottwalden.colpool.R.string.host_error_conflict), HostingActions(onDismissError = { dismissed++ }))
         composeRule.onNodeWithText("This rider already has a trip that day.").assertExists()
         composeRule.onNodeWithTag(HostingTags.ErrorDismiss).performClick()
+        assertEquals(1, dismissed)
+    }
+
+    // ---- accept all / decline all (#201) ----
+
+    @Test fun bulkControlsAppearOnlyForTwoOrMorePendingDays() {
+        // Jordan has two pending days; Maya has one pending and one accepted.
+        show(HostActionsTestData.pending())
+        composeRule.onNodeWithTag(HostingTags.bulkAccept("s1_jordan")).performScrollTo().assertIsDisplayed().assertContentDescriptionEquals("Accept all 2 pending days for Jordan Reyes")
+        composeRule.onNodeWithTag(HostingTags.bulkDecline("s1_jordan")).assertIsDisplayed()
+        composeRule.onAllNodesWithTag(HostingTags.bulkAccept("s1_maya")).assertCountEquals(0)
+        composeRule.onAllNodesWithTag(HostingTags.bulkDecline("s1_maya")).assertCountEquals(0)
+    }
+
+    @Test fun bulkControlsAskForConfirmationFirst() {
+        val calls = mutableListOf<String>()
+        show(HostActionsTestData.pending(), HostingActions(onAskBulk = { id, accept -> calls += "$id $accept" }, onAccept = { _, _ -> calls += "accept" }))
+        composeRule.onNodeWithTag(HostingTags.bulkAccept("s1_jordan")).performScrollTo().performClick()
+        composeRule.onNodeWithTag(HostingTags.bulkDecline("s1_jordan")).performClick()
+        assertEquals(listOf("s1_jordan true", "s1_jordan false"), calls)
+    }
+
+    @Test fun bulkControlsAreDisabledWhileBusy() {
+        show(HostActionsTestData.pending().copy(busy = true))
+        composeRule.onNodeWithTag(HostingTags.bulkAccept("s1_jordan")).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag(HostingTags.bulkDecline("s1_jordan")).assertIsNotEnabled()
+    }
+
+    @Test fun theBulkSheetNamesTheRiderAndTheDays() {
+        var confirmed = 0
+        val c = BulkConfirm("s1_jordan", "jordan", true, listOf(SeriesWeekday.Tue, SeriesWeekday.Thu))
+        show(HostActionsTestData.pending().copy(bulkConfirm = c), HostingActions(onConfirm = { confirmed++ }))
+        composeRule.onNodeWithText("Accept Jordan for all 2 days?").assertExists()
+        composeRule.onNodeWithText("Jordan will be accepted for Tuesday and Thursday", substring = true).assertExists()
+        composeRule.onNodeWithTag(HostingTags.SheetConfirm).assertTextEquals("Accept all 2 days")
+        composeRule.onNodeWithTag(HostingTags.SheetKeep).assertTextEquals("Keep requests")
+        composeRule.onNodeWithTag(HostingTags.SheetConfirm).performClick()
+        assertEquals(1, confirmed)
+    }
+
+    @Test fun aPartialResultNamesEachDay() {
+        val r = BulkResult("jordan", true, listOf(SeriesWeekday.Tue to DayOutcome.Done, SeriesWeekday.Thu to DayOutcome.Refused("full")))
+        var dismissed = 0
+        show(HostActionsTestData.pending().copy(bulkResult = r), HostingActions(onDismissBulkResult = { dismissed++ }))
+        composeRule.onNodeWithText("Accepted Jordan for Tuesday. Thursday is full, so it wasn’t accepted.").assertExists()
+        composeRule.onNodeWithTag(HostingTags.BulkResultDismiss).performClick()
         assertEquals(1, dismissed)
     }
 }
