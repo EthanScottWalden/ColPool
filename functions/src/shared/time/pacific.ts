@@ -125,6 +125,17 @@ export function lastDateOnWeekday(startDate: PacificDate, endDate: PacificDate, 
   return null;
 }
 
+/** The earliest date in [startDate, endDate] on `weekday`, or null when there is none. */
+export function firstDateOnWeekday(startDate: PacificDate, endDate: PacificDate, weekday: Weekday): PacificDate | null {
+  parseDate(startDate);
+  parseDate(endDate);
+  let d = startDate;
+  for (let i = 0; i < 7 && d <= endDate; i++, d = addDays(d, 1)) {
+    if (weekdayOf(d) === weekday) return d;
+  }
+  return null;
+}
+
 /**
  * Last departure instant per selected weekday: the last matching date in range at that
  * weekday's `toCampus` departure time. A weekday with no date in range has no key.

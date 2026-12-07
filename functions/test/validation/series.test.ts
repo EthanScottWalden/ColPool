@@ -275,3 +275,83 @@ describe("validateSeriesInput: hostile input (#23 review)", () => {
 
 // Silence unused import if hosted/ride are only used above.
 void hosted;
+
+describe("validateSeriesInput: snapped dates (ADR 0019)", () => {
+  const snapped = (start: string, end: string, weekdays: string[], c = ctx()) => {
+    const r = validateSeriesInput(
+      mut((i) => {
+        i.startDate = start; i.endDate = end; i.weekdays = weekdays;
+        const days: Record<string, unknown> = {};
+        for (const w of weekdays) days[w] = i.days.mon;
+        i.days = days;
+      }),
+      c,
+    );
+    assert.ok(r.ok, JSON.stringify(r));
+    return r.input;
+  };
+
+  it("Tue/Thu entered Mon 2026-11-30 to Fri 2027-01-29 saves Tue 12-01 to Thu 01-28", () => {
+    const c = ctx({ now: new Date("2026-11-30T20:00:00Z") });
+    const i = snapped("2026-11-30", "2027-01-29", ["thu", "tue"], c);
+    assert.equal(i.startDate, "2026-12-01");
+    assert.equal(i.endDate, "2027-01-28");
+  });
+
+  it("the start and end come from different chosen weekdays", () => {
+    // Mon 11-23 to Sun 11-29 with Wed/Fri: first Wed 11-25, last Fri 11-27.
+    const i = snapped("2026-11-23", "2026-11-29", ["wed", "fri"]);
+    assert.deepEqual([i.startDate, i.endDate], ["2026-11-25", "2026-11-27"]);
+  });
+
+  it("a range already on riding days is unchanged", () => {
+    const i = snapped("2026-11-23", "2026-12-16", ["mon", "wed"]);
+    assert.deepEqual([i.startDate, i.endDate], ["2026-11-23", "2026-12-16"]);
+  });
+
+  it("a chosen weekday with no date in range stays allowed; the others set the dates", () => {
+    // Tue 11-24 to Wed 11-25: Mon has no date, Wed does; Tue is not chosen.
+    const i = snapped("2026-11-24", "2026-11-25", ["mon", "wed"]);
+    assert.deepEqual([i.startDate, i.endDate], ["2026-11-25", "2026-11-25"]);
+    assert.deepEqual(i.weekdays, ["mon", "wed"]);
+  });
+
+  it("a single riding day gives start == end", () => {
+    const i = snapped("2026-11-23", "2026-12-20", ["sat"]);
+    assert.deepEqual([i.startDate, i.endDate], ["2026-11-28", "2026-12-19"]);
+    const one = snapped("2026-11-23", "2026-11-29", ["thu"]);
+    assert.deepEqual([one.startDate, one.endDate], ["2026-11-26", "2026-11-26"]);
+  });
+
+  it("crosses a year boundary", () => {
+    const c = ctx({ now: new Date("2026-12-20T20:00:00Z") });
+    const i = snapped("2026-12-28", "2027-01-03", ["fri", "mon"], c);
+    assert.deepEqual([i.startDate, i.endDate], ["2026-12-28", "2027-01-01"]);
+  });
+
+  it("daylight-saving weeks snap by calendar date (2026-03-08 and 2026-11-01)", () => {
+    const spring = snapped("2026-03-08", "2026-03-14", ["mon", "wed"], ctx({ now: new Date("2026-03-06T20:00:00Z") }));
+    assert.deepEqual([spring.startDate, spring.endDate], ["2026-03-09", "2026-03-11"]);
+    const sunday = snapped("2026-03-07", "2026-03-13", ["sun"], ctx({ now: new Date("2026-03-06T20:00:00Z") }));
+    assert.deepEqual([sunday.startDate, sunday.endDate], ["2026-03-08", "2026-03-08"]);
+    const fall = snapped("2026-10-31", "2026-11-04", ["sun", "tue"], ctx({ now: new Date("2026-10-30T20:00:00Z") }));
+    assert.deepEqual([fall.startDate, fall.endDate], ["2026-11-01", "2026-11-03"]);
+  });
+
+  it("is idempotent: validating the snapped output returns the same input", () => {
+    const first = snapped("2026-11-24", "2026-12-18", ["mon", "wed"]);
+    const again = validateSeriesInput(first, ctx());
+    assert.ok(again.ok);
+    assert.deepEqual(again.input, first);
+  });
+
+  it("still rejects a range with no riding day", () => {
+    assert.ok(has(mut((i) => { i.startDate = "2026-11-24"; i.endDate = "2026-11-24"; }), "noDateOnWeekdays", ""));
+  });
+
+  it("startInPast at post checks the snapped start", () => {
+    // Today Thu 2026-12-03. A draft reviewed earlier carries snapped start Tue 12-01: now in the past.
+    const c = ctx({ now: new Date("2026-12-03T20:00:00Z") });
+    assert.ok(has(mut((i) => { i.startDate = "2026-12-01"; i.endDate = "2026-12-30"; i.weekdays = ["mon"]; i.days = { mon: i.days.mon }; }), "startInPast", "startDate", c));
+  });
+});

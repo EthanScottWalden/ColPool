@@ -2,7 +2,7 @@ import { SERIES_LIMITS } from "../schema/limits.ts";
 import type { LegInput, PlaceAddress, RouteResult, SeriesInput, Stop } from "../schema/series.ts";
 import type { PacificDate } from "../schema/types.ts";
 import { WEEKDAYS, isWeekday, type Weekday } from "../schema/weekday.ts";
-import { addDays, isLocalTime, lastDateOnWeekday, pacificDateOf } from "../time/pacific.ts";
+import { addDays, firstDateOnWeekday, isLocalTime, lastDateOnWeekday, pacificDateOf } from "../time/pacific.ts";
 import { conflictingWeekdays, type WeekdaySpan } from "./conflicts.ts";
 import type { ValidationContext } from "./context.ts";
 import type { SeriesValidationError } from "./errors.ts";
@@ -199,10 +199,23 @@ export function validateSeriesInput(raw: unknown, ctx: ValidationContext): Serie
   if (c.errors.length > 0 || !pickupSpot || priceDollars === undefined || maxRiders === undefined || vehicle === undefined || !rangeOk || !daysOk) {
     return { ok: false, errors: c.errors };
   }
+  // Snap to the first and last riding days (ADR 0019). Idempotent: a snapped range snaps to itself.
+  const snappedStart = earliest(weekdays, (wd) => firstDateOnWeekday(startDate as string, endDate as string, wd));
+  const snappedEnd = latest(weekdays, (wd) => lastDateOnWeekday(startDate as string, endDate as string, wd));
   return {
     ok: true,
-    input: { pickupSpot, startDate: startDate as string, endDate: endDate as string, priceDollars, vehicle, maxRiders, weekdays, days },
+    input: { pickupSpot, startDate: snappedStart ?? (startDate as string), endDate: snappedEnd ?? (endDate as string), priceDollars, vehicle, maxRiders, weekdays, days },
   };
+}
+
+function earliest(weekdays: readonly Weekday[], f: (wd: Weekday) => string | null): string | null {
+  const ds = weekdays.map(f).filter((d): d is string => d !== null);
+  return ds.length === 0 ? null : ds.reduce((a, b) => (a < b ? a : b));
+}
+
+function latest(weekdays: readonly Weekday[], f: (wd: Weekday) => string | null): string | null {
+  const ds = weekdays.map(f).filter((d): d is string => d !== null);
+  return ds.length === 0 ? null : ds.reduce((a, b) => (a > b ? a : b));
 }
 
 /**

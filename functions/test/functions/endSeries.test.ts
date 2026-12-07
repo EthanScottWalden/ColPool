@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { createEndSeriesHandler } from "../../src/endSeries.ts";
 import { requestId } from "../../src/shared/schema/request.ts";
 import { addDays, pacificInstant } from "../../src/shared/time/index.ts";
+import { validateSeriesInput } from "../../src/shared/validation/index.ts";
+import { ctx, validInput } from "../validation/fixtures.ts";
 import { db, decide, notifs, postedSeries, req, send, snap, student } from "../helpers/seats.ts";
 
 const rid = requestId;
@@ -43,6 +45,24 @@ for (const [label, today] of [["spring-forward night", "2027-03-14"], ["fall-bac
     });
   });
 }
+
+describe("endSeries with snapped dates (ADR 0019)", () => {
+  it("ends a series entered Mon-Fri but saved Tue-Thu at 12:05 AM Pacific after its last riding day", async () => {
+    const r = validateSeriesInput(
+      { ...validInput(), startDate: "2027-03-08", endDate: "2027-03-12", weekdays: ["tue", "thu"], days: { tue: validInput().days.mon, thu: validInput().days.mon } },
+      ctx({ now: new Date("2027-03-07T20:00:00Z") }),
+    );
+    assert.ok(r.ok);
+    assert.equal(r.input.endDate, "2027-03-11"); // Thursday; the host entered Friday 03-12
+    const host = await student("Snap");
+    const id = await postedSeries(host.uid, { weekdays: ["tue", "thu"], endDate: r.input.endDate });
+    // Thursday night 11:59 PM: still active. Friday 12:05 AM: ended (the entered end date would have waited a day).
+    await job(pacificInstant("2027-03-11", "23:59"))();
+    assert.equal((await snap(`series/${id}`)).status, "active");
+    await job(pacificInstant("2027-03-12", "00:05"))();
+    assert.equal((await snap(`series/${id}`)).status, "ended");
+  });
+});
 
 describe("endSeries", () => {
   it("23:59 Pacific on the end date, after the UTC date rolled over: not closed", async () => {

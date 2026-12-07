@@ -7,6 +7,7 @@ import type { CallableRequest } from "firebase-functions/v2/https";
 import { ACTIVITY_STUDENTS, seedDevActivity } from "../../scripts/seed-dev-activity.ts";
 import { DEV_ACCOUNTS, seedDevAccounts, type SignUpCall } from "../../scripts/seed-dev-accounts.ts";
 import { seedReferenceData } from "../../scripts/seed-reference-data.ts";
+import { firstDateOnWeekday } from "../../src/shared/time/pacific.ts";
 import { createExportTripsHandler } from "../../src/exportTrips.ts";
 import { writeSignUpDocs } from "../../src/signUp.ts";
 import { INSTITUTION_CLAIM_KEY } from "../helpers/personas.ts";
@@ -275,7 +276,11 @@ describe("seed-dev-activity (emulator, fixed clock Thu 2026-12-03)", () => {
     assert.equal(sd.s.hostId, me);
     assert.deepEqual(st(await reqOf(sd.id, await uidOf("dev.farah@calbaptist.edu"))), { tue: "accepted", thu: "accepted" });
     assert.deepEqual(st(await reqOf(sd.id, await uidOf("dev.emma@calbaptist.edu"))), { tue: "pending", thu: "pending" });
-    for (const s of [c1, c2, c3, c4, sd]) assert.equal(s.s.startDate, "2026-12-04");
+    // The seed plans every series to start 2026-12-04; posting saves the first riding day on or after it (ADR 0019).
+    for (const s of [c1, c2, c3, c4, sd]) {
+      const first = s.s.weekdays.map((wd) => firstDateOnWeekday("2026-12-04", s.s.endDate, wd)).filter((d): d is string => d !== null).sort()[0];
+      assert.equal(s.s.startDate, first);
+    }
 
     const types = async (uid: string) => (await db.collection("users").doc(uid).collection("notifications").get()).docs.map((d) => d.data()["type"] as string).sort();
     assert.deepEqual(await types(me), ["day_accepted", "day_accepted", "day_declined", "request_new", "request_new"]);
