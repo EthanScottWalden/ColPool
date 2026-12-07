@@ -53,6 +53,7 @@ import io.github.ethanscottwalden.colpool.ui.hosting.HostingText
 import io.github.ethanscottwalden.colpool.ui.search.DayState
 import io.github.ethanscottwalden.colpool.ui.search.SearchText
 import io.github.ethanscottwalden.colpool.ui.series.DayChip
+import io.github.ethanscottwalden.colpool.ui.series.VehicleLine
 import io.github.ethanscottwalden.colpool.ui.series.Direction
 import io.github.ethanscottwalden.colpool.ui.series.DirectionCard
 import io.github.ethanscottwalden.colpool.ui.series.Fact
@@ -165,7 +166,7 @@ private fun Summary(state: DetailsUiState, s: HostedSeries) {
                 Fact(R.string.review_dates, HostingText.dateRange(s.startDate, s.endDate, state.currentYear), null, Modifier.weight(1.3f))
                 Fact(R.string.review_riders, stringResource(R.string.review_riders_value, s.maxRiders), stringResource(R.string.review_riders_sub), Modifier.weight(1f))
             }
-            Text(s.vehicle, style = MaterialTheme.typography.bodyLarge)
+            VehicleLine(s.vehicle)
         }
     }
 }

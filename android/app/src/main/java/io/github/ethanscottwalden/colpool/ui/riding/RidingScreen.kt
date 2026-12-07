@@ -57,6 +57,7 @@ import io.github.ethanscottwalden.colpool.ui.hosting.Header
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingText
 import io.github.ethanscottwalden.colpool.ui.hosting.RequesterProfileContent
 import io.github.ethanscottwalden.colpool.ui.series.DayChip
+import io.github.ethanscottwalden.colpool.ui.series.VehicleLine
 import io.github.ethanscottwalden.colpool.ui.series.Direction
 import io.github.ethanscottwalden.colpool.ui.series.DirectionCard
 import io.github.ethanscottwalden.colpool.ui.series.Fact
@@ -284,7 +285,7 @@ private fun Details(item: RideItem, state: RidingUiState, actions: RidingActions
                     Fact(R.string.riding_fact_days, RidingRules.liveDaysText(res, r), null, Modifier.weight(1f))
                     Fact(R.string.riding_fact_until, HostingText.date(s.endDate, java.time.LocalDate.parse(s.startDate).year), null, Modifier.weight(1f))
                 }
-                Text(s.vehicle, style = MaterialTheme.typography.bodyLarge)
+                VehicleLine(s.vehicle)
             }
         }
         Text(stringResource(R.string.riding_schedule), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
