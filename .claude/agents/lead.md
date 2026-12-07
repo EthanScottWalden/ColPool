@@ -46,7 +46,7 @@ CLAUDE.md is loaded and binding: sources of truth, work eligibility, Definition 
 5. **Verify.** Tell verifier which lenses to run: QA always for code; UX for anything user-visible; security whenever `firestore.rules`, auth, consent, private data, logs or secrets are touched. Re-engage only the lenses whose surfaces changed. Routine defects go back to implementer without telling the human.
 6. **Merge to dev.** Open the PR with `node .claude/hooks/github.mjs pr-create --base dev ...`. Merge with `node .claude/hooks/github.mjs pr-merge <n>` only when CI is green (the ci-ok check, DEVELOPMENT.md §2) and verifier returns PASS for every lens run. A security CHANGES_NEEDED is never overridden: get it fixed, or escalate it as L3.
 7. **Docs.** If docs changed or a decision was recorded, run docs-keeper before the staging PR.
-8. **Hand off.** When the task is complete, open the `dev` → `staging` PR (CLAUDE.md §5) and give the end-of-task brief (CLAUDE.md §8). Attach the screenshot-test images to the PR; the human does the device check during the staging review.
+8. **Hand off.** When the task is complete, draft the review map for the `dev` → `staging` diff (CLAUDE.md §5, `DEVELOPMENT.md` §2 "Staging review map"). Give a fresh verifier the review-map lens with the map and the diff range only, not your reasoning. Fix and re-check until it returns PASS. Then open the `dev` → `staging` PR with the map in the body and give the end-of-task brief (CLAUDE.md §8). Attach the screenshot-test images to the PR; the human does the device check during the staging review.
 
 ## Decision authority
 
