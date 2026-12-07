@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.ethanscottwalden.colpool.R
 import io.github.ethanscottwalden.colpool.data.places.AddressSuggestion
 import io.github.ethanscottwalden.colpool.data.series.SeriesError
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchContent
@@ -72,10 +73,27 @@ class CreateSeriesScreenshotTest {
         composeRule.setContent {
             ColPoolTheme {
                 Surface {
-                    AddressSearchContent("Add a stop", state, {}, {}, {}, notice = { AddStopNotice("5") {} })
+                    AddressSearchContent("Add a stop", state, {}, {}, {}, notice = { AddStopNotice() })
                 }
             }
         }
         composeRule.onRoot().captureRoboImage("src/test/screenshots/create_series_add_stop_sheet.png")
+    }
+
+    /** A place has been chosen and its minutes are being edited, before the stop is added. */
+    @Test fun stopTimeAfterPlaceChosen() {
+        composeRule.setContent {
+            ColPoolTheme {
+                Surface { StopTimeDialog(SeriesTestData.STARBUCKS.text, 5, R.string.series_stop_add_confirm, {}, {}) }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/create_series_stop_time_dialog.png")
+    }
+
+    /** Day selection chips and the separate "Edit a day's plan" buttons, Tuesday is turned off but keeps its setup (hidden). */
+    @Config(sdk = [36], qualifiers = "w360dp-h1500dp-xxhdpi", application = Application::class)
+    @Test fun daySelectionAndEditing() {
+        val s = SeriesTestData.filled().let { it.copy(weekdays = it.weekdays + SeriesWeekday.Fri, days = it.days + (SeriesWeekday.Fri to DayForm()) + (SeriesWeekday.Tue to it.day(SeriesWeekday.Mon)), activeDay = SeriesWeekday.Mon) }
+        shoot("day_selection", s)
     }
 }

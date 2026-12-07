@@ -60,6 +60,7 @@ import io.github.ethanscottwalden.colpool.data.series.DraftLeg
 import io.github.ethanscottwalden.colpool.data.series.HostedSeries
 import io.github.ethanscottwalden.colpool.ui.series.Direction
 import io.github.ethanscottwalden.colpool.ui.series.DayChip
+import io.github.ethanscottwalden.colpool.ui.series.VehicleLine
 import io.github.ethanscottwalden.colpool.ui.series.DirectionCard
 import io.github.ethanscottwalden.colpool.ui.series.Fact
 import io.github.ethanscottwalden.colpool.ui.series.ReviewCards
@@ -249,7 +250,7 @@ private fun Details(state: HostingUiState, s: HostedSeries, actions: HostingActi
                     Fact(R.string.review_dates, HostingText.dateRange(s.startDate, s.endDate, state.currentYear), null, Modifier.weight(1.3f))
                     Fact(R.string.review_riders, stringResource(R.string.review_riders_value, s.maxRiders), stringResource(R.string.review_riders_sub), Modifier.weight(1f))
                 }
-                Text(s.vehicle, style = MaterialTheme.typography.bodyLarge)
+                VehicleLine(s.vehicle)
             }
         }
         Text(stringResource(R.string.hosting_by_day), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })

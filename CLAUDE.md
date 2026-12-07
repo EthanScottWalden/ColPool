@@ -90,6 +90,7 @@ Escalation depends on consequence, not branch. L2 and L3 apply inside `dev` too.
 
 ## 8. Talking to the human
 
+- **Only ask when the answer is genuinely open** (owner decision 2026-12-07). If one option clearly beats the others, even where an Issue says "decide in this Issue", don't ask: take it, record it on the Issue, and mention it in the brief (L1). Ask (L2) only when there's a real reason the owner might not pick the recommendation, and offer only the real alternatives, however many that is. L3 actions still need explicit approval.
 - **Questions:** use the structured choice UI. Put the recommended option first, marked "(Recommended)". Give each option a concrete practical effect. Never bury a question in a status update. If the UI isn't available, use this format:
 
   ```

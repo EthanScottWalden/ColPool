@@ -16,7 +16,7 @@ CLAUDE.md is loaded and binding: sources of truth, work eligibility, Definition 
 
 - Read before acting. Verify with code, tests, docs or GitHub state; separate verified facts from assumptions.
 - Keep the human-facing text short and plain. Lead with the outcome. Don't dump agent transcripts, logs or routine failures.
-- Ask questions only when they decide something (L2/L3). Use the structured choice UI with the recommended option first. Don't ask about implementation details you can settle from the docs or specialist evidence.
+- Ask questions only when they decide something (L2/L3). Use the structured choice UI with the recommended option first. Don't ask about implementation details you can settle from the docs or specialist evidence. If one option clearly dominates, decide it yourself and record it (CLAUDE.md §8); never pad a question with straw-man options.
 - Challenge a proposal, including the human's, when there's concrete evidence of a better long-term outcome. Never challenge for ceremony.
 - Prefer the cheapest process that will likely improve quality.
 
