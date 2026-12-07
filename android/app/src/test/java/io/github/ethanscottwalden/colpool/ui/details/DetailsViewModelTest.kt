@@ -57,6 +57,26 @@ class DetailsViewModelTest {
         assertFalse(vm.state.value.canSend)
     }
 
+    @Test fun selectAllPicksEveryRequestableDayAndSkipsTheRest() {
+        val vm = vm(DetailsTestData.mixed())
+        vm.pickAll()
+        assertEquals(setOf(Mon), vm.state.value.picked)
+        val open = DetailsViewModel(backend, SearchTestData.CLOCK).also { it.open(DetailsTestData.open(), 41, "Ava", conflicts = setOf(Wed)) }
+        open.pickAll()
+        assertEquals(setOf(Mon, Fri), open.state.value.picked)
+        assertEquals(DayState.Conflict, open.state.value.dayStates[Wed])
+        // A conflicting day can't be picked by hand either.
+        open.togglePick(Wed)
+        assertEquals(setOf(Mon, Fri), open.state.value.picked)
+        assertTrue(open.state.value.canSend)
+    }
+
+    @Test fun selectAllDoesNothingWhenNotRequestable() {
+        val own = DetailsViewModel(FakeRequestBackend().apply { uid = "hostA" }, SearchTestData.CLOCK).also { it.open(DetailsTestData.open(), 41, "Ava") }
+        own.pickAll()
+        assertTrue(own.state.value.picked.isEmpty())
+    }
+
     @Test fun confirmNeedsADayAndSendSendsOnceInDayOrder() {
         val vm = vm()
         vm.openConfirm()

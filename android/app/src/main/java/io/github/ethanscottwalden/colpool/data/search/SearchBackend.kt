@@ -22,6 +22,12 @@ data class HostMatchFields(
     override fun toString(): String = "HostMatchFields(redacted)"
 }
 
+/**
+ * Days the student already hosts or is accepted on, in one series (RC-32). Only what the conflict check needs:
+ * the weekday ids and the series' date range (`yyyy-MM-dd`, Pacific).
+ */
+data class Commitment(val weekdayIds: Set<String>, val startDate: String, val endDate: String)
+
 /** Firebase reads for Search (US-09). Read-only, and never a Maps call (RC-28). Faked in JVM tests. */
 interface SearchBackend {
     /** The signed-in student's uid, or null. */
@@ -35,6 +41,12 @@ interface SearchBackend {
 
     /** Ids of series the rider has already requested (`requests` where `riderId == uid`). Throws on failure. */
     suspend fun loadRequestedSeriesIds(): Set<String>
+
+    /**
+     * What this student hosts (own active series, every weekday) and is accepted on (accepted days of own requests whose series is active),
+     * for greying out what the backend would refuse (RC-32). Same reads as the Hosting and Riding tabs. Throws on failure.
+     */
+    suspend fun loadCommitments(): List<Commitment>
 
     /** One read of the host's profile (`profiles/{hostId}`, readable for active hosts): first name and match fields, or null if it can't be read. Never throws except cancellation. */
     suspend fun loadHostFields(hostId: String): HostMatchFields?

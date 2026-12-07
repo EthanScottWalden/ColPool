@@ -78,6 +78,18 @@ class SearchViewModelTest {
         assertEquals(SearchLoad.Loaded, vm.state.value.load)
     }
 
+    @Test fun committedDaysAreGreyedAndAFailedCommitmentReadShowsThePlainList() {
+        backend.commitments = listOf(io.github.ethanscottwalden.colpool.data.search.Commitment(setOf("mon"), "2026-11-30", "2027-01-28"))
+        val vm = vm()
+        vm.toggle(Mon)
+        // near and last both run Monday and conflict on it; with only Monday picked nothing is left to request.
+        assertTrue(vm.state.value.results.isEmpty())
+        backend.commitmentsError = IllegalStateException("offline")
+        vm.retry()
+        assertEquals(SearchLoad.Loaded, vm.state.value.load)
+        assertEquals(listOf("near", "last"), vm.state.value.results.map { it.series.id })
+    }
+
     @Test fun noStartingAddressMeansNoDistances() {
         backend.start = null
         val vm = vm()

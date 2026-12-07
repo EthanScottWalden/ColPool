@@ -27,6 +27,18 @@ class DetailsRulesTest {
         assertEquals(emptySet<Any>(), DetailsRules.selectable(states, setOf(Mon)))
     }
 
+    @Test fun selectAllPicksOnlyTheSelectableDays() {
+        val states = DetailsRules.dayStates(DetailsTestData.open(), now)
+        assertEquals(setOf(Mon, Wed, Fri), DetailsRules.pickAll(states, emptySet()))
+        // Full, no trips left and conflicting days are left out; a day the server refused too.
+        assertEquals(setOf(Mon), DetailsRules.pickAll(DetailsRules.dayStates(DetailsTestData.mixed(), now), emptySet()))
+        val conflicted = DetailsRules.dayStates(DetailsTestData.open(), now, setOf(Wed))
+        assertEquals(DayState.Conflict, conflicted[Wed])
+        assertEquals(setOf(Mon, Fri), DetailsRules.pickAll(conflicted, emptySet()))
+        assertEquals(setOf(Fri), DetailsRules.pickAll(conflicted, setOf(Mon)))
+        assertEquals(emptySet<Any>(), DetailsRules.pickAll(DetailsRules.dayStates(DetailsTestData.open(), now, setOf(Mon, Wed, Fri)), emptySet()))
+    }
+
     @Test fun noTripsLeftBeatsFullWhenBoth() {
         val s = SearchTestData.series("x", SearchTestData.doc("h", "P", 33.9, -117.3, listOf("mon"), open = mapOf("mon" to 0), lastDeparture = mapOf("mon" to Instant.parse("2026-10-01T00:00:00Z"))))
         assertEquals(DayState.NoTripsLeft, DetailsRules.dayStates(s, now)[Mon])
