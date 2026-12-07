@@ -153,6 +153,29 @@ Screen PRs carry images from **screenshot tests that render on the JVM**, with n
 
 Sample data in screenshot tests matches what users will see. For profile option lists (gender, year, major, interests, commute style), use the full seeded lists from `functions/src/shared/schema/options.ts`, not a short subset, so the images show the real chip wrapping. Where the Android tests keep a Kotlin copy of those lists, a test checks it against that file so the two can't drift (owner decision 2026-11-19).
 
+### Staging review map
+
+Every `dev` → `staging` PR body starts with a review map, so the owner's code review goes where the risk is (owner decision 2026-12-07). The lead drafts it from `git diff origin/staging...origin/dev`; a fresh verifier runs the review-map lens on it (`.claude/agents/verifier.md`) with only the map and the diff range; the PR goes up after PASS.
+
+```
+## Review map
+Diff: <files> files, +<added>/-<removed>. Must read ≈ <lines> lines.
+
+### Must read
+- `path/File.kt` L40–95: <what changed and the risk>. Check: <the one question to answer>.
+
+### Skim
+- `path/Screen.kt`: <what changed>. Look for: <what would be wrong>.
+
+### Skip
+- `app/src/test/snapshots/*.png` (12 files): generated screenshots; the device check covers them.
+```
+
+- **Must read, always:** `firestore.rules` and Rules tests; auth, consent and institution claim; private data (starting address, email), logs, export; anything under a `contract` Issue or its ADR; seat, request and trip-counting paths and callables; `.github/` and `.claude/` (guardrails, hooks, agents); `SPEC.md`, `INTENT.md`, `docs/POLICY.md`, `CLAUDE.md`; any verifier finding that was fixed or accepted. Plus anything else where a mistake would hurt users or data.
+- **Skim:** UI and wording changes covered by screenshots, tests that only add cases, refactors with unchanged tests, docs other than the ones above.
+- **Skip:** generated or mechanical changes: screenshot images, lockfiles, pure renames or formatting, retrospectives.
+- Each Must read entry names the lines and one concrete question to answer. Group a long run of similar files as one entry. Order Must read by risk, highest first.
+
 ### Dependencies
 
 Each setup Issue (#11, #12, #54) settles its whole library list as part of its setup decision: the architect proposes the list, the owner approves it once, and it's recorded in that Issue's ADR. Adding a library outside an approved list later is L2 (owner decision 2026-11-11).
