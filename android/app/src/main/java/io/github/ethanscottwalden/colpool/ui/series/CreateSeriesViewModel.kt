@@ -73,13 +73,13 @@ class CreateSeriesViewModel(
     fun toggleWeekday(w: SeriesWeekday) = edit("weekdays", "") { s ->
         if (w in s.weekdays) {
             val left = s.weekdays - w
+            // Unselecting only hides the day: its times and stops stay in [days] and come back on reselect (#192).
             s.copy(
                 weekdays = left,
-                days = s.days - w,
                 activeDay = if (s.activeDay == w) SeriesWeekday.entries.firstOrNull { it in left } else s.activeDay,
             )
         } else {
-            s.copy(weekdays = s.weekdays + w, days = s.days + (w to DayForm()), activeDay = w)
+            s.copy(weekdays = s.weekdays + w, days = if (w in s.days) s.days else s.days + (w to DayForm()), activeDay = w)
         }
     }
 
@@ -105,6 +105,15 @@ class CreateSeriesViewModel(
     fun addStop(w: SeriesWeekday, d: Direction, stop: StopForm) = editLeg(w, d, "stops") { leg ->
         if (leg.stops.size >= SeriesLimits.MAX_STOPS_PER_DIRECTION) leg
         else leg.copy(stops = leg.stops + stop.copy(minutes = stop.minutes.coerceIn(SeriesLimits.STOP_MINUTES_MIN, SeriesLimits.STOP_MINUTES_MAX)))
+    }
+
+    /** Changes the minutes at an added stop without removing it; out-of-range values are clamped to 0..120. */
+    fun setStopMinutes(w: SeriesWeekday, d: Direction, index: Int, minutes: Int) = editLeg(w, d, "stops") { leg ->
+        if (index !in leg.stops.indices) leg else leg.copy(
+            stops = leg.stops.mapIndexed { i, st ->
+                if (i == index) st.copy(minutes = minutes.coerceIn(SeriesLimits.STOP_MINUTES_MIN, SeriesLimits.STOP_MINUTES_MAX)) else st
+            },
+        )
     }
 
     fun removeStop(w: SeriesWeekday, d: Direction, index: Int) = editLeg(w, d, "stops") { leg ->
