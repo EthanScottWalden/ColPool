@@ -81,6 +81,10 @@ object HostingTags {
     const val CancelSeries = "hosting_cancel_series"
     const val SheetConfirm = "hosting_sheet_confirm"
     const val SheetKeep = "hosting_sheet_keep"
+    const val BulkResult = "hosting_bulk_result"
+    const val BulkResultDismiss = "hosting_bulk_result_dismiss"
+    fun bulkAccept(requestId: String) = "hosting_bulk_accept_$requestId"
+    fun bulkDecline(requestId: String) = "hosting_bulk_decline_$requestId"
     fun accept(requestId: String, w: SeriesWeekday) = "hosting_accept_${requestId}_${w.id}"
     fun decline(requestId: String, w: SeriesWeekday) = "hosting_decline_${requestId}_${w.id}"
     fun remove(riderId: String, w: SeriesWeekday) = "hosting_remove_${riderId}_${w.id}"
@@ -111,6 +115,8 @@ class HostingActions(
     val onDismissConfirm: () -> Unit = {},
     val onDismissError: () -> Unit = {},
     val onAskCancelSeries: (seriesId: String) -> Unit = {},
+    val onAskBulk: (requestId: String, accept: Boolean) -> Unit = { _, _ -> },
+    val onDismissBulkResult: () -> Unit = {},
 )
 
 /** Stateful Hosting tab. */
@@ -130,10 +136,12 @@ fun HostedSeriesDetailsScreen(viewModel: HostingViewModel, requests: HostRequest
         state, HostingActions(onBack = viewModel::close, onSelectDay = viewModel::selectDay, onOpenRequest = requests::openProfile, onRetryRequests = requests::retrySeries,
             onAccept = requests::accept, onAskDecline = requests::askDecline, onAskRemove = requests::askRemove,
             onConfirm = {
-                val cancelling = requestsState.confirmCancel != null
-                if (cancelling) requests.confirmCancelSeries(onCancelled = viewModel::close) else requests.confirm()
+                if (requestsState.bulkConfirm != null) requests.confirmBulk()
+                else if (requestsState.confirmCancel != null) requests.confirmCancelSeries(onCancelled = viewModel::close)
+                else requests.confirm()
             },
             onDismissConfirm = requests::dismissConfirm, onDismissError = requests::dismissError, onAskCancelSeries = requests::askCancelSeries,
+            onAskBulk = requests::askBulk, onDismissBulkResult = requests::dismissBulkResult,
         ), modifier, requestsState,
     )
 }
@@ -223,13 +231,15 @@ fun HostedSeriesDetailsContent(state: HostingUiState, actions: HostingActions, m
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             // The sheet hides what is behind it from accessibility.
-            Column(Modifier.fillMaxSize().then(if (requests.confirm != null || requests.confirmCancel != null) Modifier.clearAndSetSemantics {} else Modifier)) {
+            Column(Modifier.fillMaxSize().then(if (requests.confirm != null || requests.confirmCancel != null || requests.bulkConfirm != null) Modifier.clearAndSetSemantics {} else Modifier)) {
                 val res = LocalContext.current.resources
                 Header(if (s == null) "" else stringResource(R.string.hosting_details_title, HostingText.weekdays(res, s.weekdayIds)), actions.onBack)
                 ActionStatus(requests, actions.onDismissError)
+                BulkResultCard(requests, actions.onDismissBulkResult)
                 if (s != null) Details(state, s, actions, requests)
             }
             requests.confirm?.let { ConfirmSheet(it, requests, actions) }
+            requests.bulkConfirm?.let { BulkSheet(it, requests, actions) }
             if (requests.confirmCancel != null) CancelSheet(requests, actions)
         }
     }
@@ -429,6 +439,88 @@ private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostReques
                         onClick = { actions.onAskDecline(r.id, r.riderId, w) }, enabled = !requests.busy,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.decline(r.id, w)).semantics { contentDescription = declineCd },
                     ) { Text(stringResource(R.string.host_decline), Modifier.clearAndSetSemantics {}) }
+                }
+            }
+            if (HostBulkRules.canBulk(r)) BulkControls(r, name, requests, actions)
+        }
+    }
+}
+
+/** Accept all / Decline all for a request with two or more pending days. A tinted panel with its own heading, set apart from the per-day buttons. */
+@Composable
+private fun BulkControls(r: IncomingRequest, name: String, requests: HostRequestsUiState, actions: HostingActions) {
+    val n = HostRequestRules.pendingDays(r).size
+    Spacer(Modifier.height(4.dp))
+    Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(12.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.host_bulk_heading, n), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val acceptCd = stringResource(R.string.host_bulk_accept_cd, n, name)
+                val declineCd = stringResource(R.string.host_bulk_decline_cd, n, name)
+                FilledTonalButton(
+                    onClick = { actions.onAskBulk(r.id, true) }, enabled = !requests.busy,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(HostingTags.bulkAccept(r.id)).semantics { contentDescription = acceptCd },
+                ) { Text(stringResource(R.string.host_bulk_accept_all, n), Modifier.clearAndSetSemantics {}, textAlign = TextAlign.Center) }
+                OutlinedButton(
+                    onClick = { actions.onAskBulk(r.id, false) }, enabled = !requests.busy,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(HostingTags.bulkDecline(r.id)).semantics { contentDescription = declineCd },
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                ) { Text(stringResource(R.string.host_bulk_decline_all, n), Modifier.clearAndSetSemantics {}, textAlign = TextAlign.Center) }
+            }
+        }
+    }
+}
+
+/** What the last bulk action did for each day, including a partial result. Pinned under the header. */
+@Composable
+private fun BulkResultCard(requests: HostRequestsUiState, onDismiss: () -> Unit) {
+    val result = requests.bulkResult ?: return
+    val res = LocalContext.current.resources
+    val name = firstName(requests.names[result.riderId], stringResource(R.string.requests_unknown_rider))
+    val text = HostBulkRules.summary(res, name, result)
+    val ok = HostBulkRules.allDone(result)
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag(HostingTags.BulkResult),
+        color = if (ok) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, if (ok) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.error),
+    ) {
+        val content = if (ok) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onErrorContainer
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(text, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium, color = content)
+            TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = content), modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(HostingTags.BulkResultDismiss)) { Text(stringResource(R.string.host_dismiss)) }
+        }
+    }
+}
+
+/** The accept-all or decline-all confirmation (#201): same in-layout sheet as [ConfirmSheet], naming the rider and the days. */
+@Composable
+private fun BulkSheet(c: BulkConfirm, requests: HostRequestsUiState, actions: HostingActions) {
+    val res = LocalContext.current.resources
+    val first = firstName(requests.names[c.riderId], stringResource(R.string.requests_unknown_rider))
+    val days = HostBulkRules.dayList(res, c.days)
+    val n = c.days.size
+    val title = stringResource(if (c.accept) R.string.host_bulk_accept_title else R.string.host_bulk_decline_title, first, n)
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(enabled = !requests.busy, onClickLabel = stringResource(R.string.details_cancel), onClick = actions.onDismissConfirm).testTag(HostingTags.Scrim).clearAndSetSemantics {})
+        Surface(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().testTag(HostingTags.Sheet).semantics { paneTitle = title },
+            color = MaterialTheme.colorScheme.background, shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(Modifier.navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                Text(stringResource(if (c.accept) R.string.host_bulk_accept_body else R.string.host_bulk_decline_body, first, days, first), style = MaterialTheme.typography.bodyLarge)
+                if (requests.busy) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.host_working), style = MaterialTheme.typography.bodyMedium)
+                }
+                Button(
+                    onClick = actions.onConfirm, enabled = !requests.busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetConfirm),
+                    colors = if (c.accept) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
+                ) { Text(stringResource(if (c.accept) R.string.host_bulk_accept_confirm else R.string.host_bulk_decline_confirm, n)) }
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
+                    Text(stringResource(R.string.host_bulk_keep))
                 }
             }
         }

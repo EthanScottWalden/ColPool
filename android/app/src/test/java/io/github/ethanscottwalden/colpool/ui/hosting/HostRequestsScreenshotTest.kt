@@ -93,4 +93,20 @@ class HostRequestsScreenshotTest {
 
     @Config(sdk = [36], qualifiers = "w360dp-h2200dp-xxhdpi", application = Application::class)
     @Test fun hostActionsError() = hostShot("host_actions_error", HostActionsTestData.pending().copy(errorText = io.github.ethanscottwalden.colpool.R.string.host_error_full))
+
+    /** Accept all / Decline all on Jordan's two pending days. Goldens: host_bulk_*.png */
+    @Config(sdk = [36], qualifiers = "w360dp-h2700dp-xxhdpi", application = Application::class)
+    @Test fun bulkControls() = hostShot("host_bulk_controls", HostActionsTestData.pending())
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2700dp-xxhdpi", application = Application::class)
+    @Test fun bulkAcceptSheet() = hostShot("host_bulk_accept_sheet", HostActionsTestData.pending().copy(bulkConfirm = BulkConfirm("s1_jordan", "jordan", true, listOf(SeriesWeekday.Tue, SeriesWeekday.Thu))))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2700dp-xxhdpi", application = Application::class)
+    @Test fun bulkDeclineSheet() = hostShot("host_bulk_decline_sheet", HostActionsTestData.pending().copy(bulkConfirm = BulkConfirm("s1_jordan", "jordan", false, listOf(SeriesWeekday.Tue, SeriesWeekday.Thu))))
+
+    @Config(sdk = [36], qualifiers = "w360dp-h2700dp-xxhdpi", application = Application::class)
+    @Test fun bulkPartialResult() = hostShot(
+        "host_bulk_partial_result",
+        HostActionsTestData.pending().copy(bulkResult = BulkResult("jordan", true, listOf(SeriesWeekday.Tue to DayOutcome.Done, SeriesWeekday.Thu to DayOutcome.Refused("full")))),
+    )
 }
