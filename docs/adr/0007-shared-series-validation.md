@@ -60,3 +60,6 @@ These are lead defaults.
 - Weekday-conflict reporting is one error per weekday, even when several series conflict.
 - A `days` key that is not a selected weekday is `outOfRange`, so the `days` keys always match `weekdays` exactly.
 - Hostile-input hardening (review): only plain objects are parsed; address `text` is capped at 500 characters and `placeId` at 300 (technical caps, not product rules); an oversized `stops` or `weekdays` array gets one error without per-element parsing; an unknown `days` key is reported once at `days` and never echoed into an error path.
+
+## Addendum (2026-12-07, #194, [ADR 0019](0019-snapped-series-dates.md))
+The normalized `input` returned by `validateSeriesInput` carries snapped dates: `startDate` is the earliest and `endDate` the latest date in the entered range that falls on any chosen weekday. The shape is unchanged. Snapping is idempotent, so `routePreview` (which stores the normalized input and its hash) and `postSeries` (which validates the stored draft input again) still produce the same hash (RC-12). A chosen weekday with no date in range stays allowed, and a range with no riding day is still `noDateOnWeekdays`.
