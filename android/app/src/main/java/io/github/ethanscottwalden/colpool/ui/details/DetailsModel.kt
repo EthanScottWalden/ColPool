@@ -23,11 +23,14 @@ sealed interface HostField {
 
 /** Series Details rules (US-11, RC-32, RC-33). Pure, so JVM tests can check them. */
 object DetailsRules {
-    /** How each running weekday stands now: [DayState.Open], [DayState.Full] or [DayState.NoTripsLeft] (trips left is checked first, as in Search). */
-    fun dayStates(s: HostedSeries, now: Instant): Map<SeriesWeekday, DayState> {
+    /** How each running weekday stands now: [DayState.Open], [DayState.Full], [DayState.NoTripsLeft] (trips left is checked first, as in Search) or [DayState.Conflict] (RC-32, from [conflicts]). */
+    fun dayStates(s: HostedSeries, now: Instant, conflicts: Set<SeriesWeekday> = emptySet()): Map<SeriesWeekday, DayState> {
         val all = SeriesWeekday.entries.toSet()
-        return SeriesWeekday.entries.filter { it.id in s.weekdayIds }.associateWith { SearchRules.dayState(s, it, all, now) }
+        return SeriesWeekday.entries.filter { it.id in s.weekdayIds }.associateWith { SearchRules.dayState(s, it, all, now, conflicts) }
     }
+
+    /** "Select all days" (US-11): every selectable day, so full, no-trips-left, conflicting and refused days stay out. */
+    fun pickAll(states: Map<SeriesWeekday, DayState>, refused: Set<SeriesWeekday>): Set<SeriesWeekday> = selectable(states, refused)
 
     /** A day can be picked when it is open and the server has not already refused it. RC-32 conflicts are only known from the server. */
     fun selectable(states: Map<SeriesWeekday, DayState>, refused: Set<SeriesWeekday>): Set<SeriesWeekday> =

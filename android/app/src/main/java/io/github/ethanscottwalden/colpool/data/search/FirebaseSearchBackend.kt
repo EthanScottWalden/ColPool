@@ -2,6 +2,7 @@ package io.github.ethanscottwalden.colpool.data.search
 
 import com.google.firebase.firestore.FirebaseFirestore
 import io.github.ethanscottwalden.colpool.data.model.ProfileOptions
+import io.github.ethanscottwalden.colpool.data.requests.IncomingRequestParser
 import io.github.ethanscottwalden.colpool.data.series.HostedSeries
 import io.github.ethanscottwalden.colpool.data.series.HostedSeriesParser
 import io.github.ethanscottwalden.colpool.data.session.FirebaseOnboardingBackend
@@ -36,6 +37,22 @@ class FirebaseSearchBackend(
         return snap.documents.mapNotNull { it.getString("seriesId") ?: it.id.substringBefore('_').ifEmpty { null } }.toSet()
     }
 
+    override suspend fun loadCommitments(): List<Commitment> {
+        val me = uid() ?: error("Not signed in")
+        val hosted = firestore.collection("series").whereEqualTo("hostId", me).whereEqualTo("status", "active").get().await()
+        val out = hosted.documents.mapNotNull { parseCommitment(it.data, null) }.toMutableList()
+        val requests = firestore.collection("requests").whereEqualTo("riderId", me).get().await()
+        val acceptedBySeries = requests.documents
+            .mapNotNull { IncomingRequestParser.parse(it.id, it.data ?: emptyMap()) }
+            .associate { r -> r.seriesId to r.days.filter { it.status == "accepted" }.map { it.weekdayId }.toSet() }
+            .filterValues { it.isNotEmpty() }
+        for ((seriesId, days) in acceptedBySeries) {
+            val doc = firestore.collection("series").document(seriesId).get().await().data
+            parseCommitment(doc, days)?.let { out += it }
+        }
+        return out
+    }
+
     override suspend fun loadHostFields(hostId: String): HostMatchFields? = try {
         parseHostFields(firestore.collection("profiles").document(hostId).get().await().data)
     } catch (e: CancellationException) {
@@ -50,6 +67,18 @@ class FirebaseSearchBackend(
     }
 
     companion object {
+        /**
+         * A commitment from a `series` document: its [only] weekdays (or all of them when null). Null when the series is not active
+         * or the document lacks weekdays or dates.
+         */
+        fun parseCommitment(doc: Map<String, Any?>?, only: Set<String>?): Commitment? {
+            if (doc == null || doc["status"] != "active") return null
+            val days = (doc["weekdays"] as? List<*>).orEmpty().filterIsInstance<String>().toSet().let { if (only == null) it else it intersect only }
+            val start = doc["startDate"] as? String ?: return null
+            val end = doc["endDate"] as? String ?: return null
+            return if (days.isEmpty()) null else Commitment(days, start, end)
+        }
+
         /** Only the first name and the match fields are taken from the profile document. */
         fun parseHostFields(doc: Map<String, Any?>?): HostMatchFields? {
             if (doc == null) return null

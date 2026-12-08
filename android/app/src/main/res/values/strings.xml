@@ -414,6 +414,7 @@
     <string name="search_day_needed">needed</string>
     <string name="search_day_cd">%1$s, %2$s</string>
     <string name="search_day_not_needed">not needed</string>
+    <string name="search_day_conflict">conflict</string>
     <string name="search_picked_cd">%1$s, selected</string>
     <string name="search_times">%1$s: leaves %2$s, at campus ~%3$s, leaves campus %4$s</string>
     <string name="search_price">$%1$d cash per round trip</string>
@@ -428,11 +429,12 @@
     <string name="details_day_off_cd">%1$s, no ride</string>
     <string name="details_safety">ColPool only checks hosts have a CBU email. It does not check driver’s licenses, insurance or vehicles.</string>
     <string name="details_picker_title">Request to join</string>
-    <string name="details_picker_help">Pick the days you want to ride. Days that are full or have no trips left can’t be picked.</string>
+    <string name="details_picker_help">Pick the days you want to ride. Days that are full, have no trips left or conflict with a series you ride or host can’t be picked.</string>
     <string name="details_picker_open">%1$d open</string>
     <string name="details_picker_full">Full</string>
     <string name="details_picker_no_trips">No trips left</string>
     <string name="details_one_request">You can send only one request to this series. You can’t add days or ask again later, even if a day is declined.</string>
+    <string name="details_pick_all">Select all days</string>
     <string name="details_request_button">Request to join</string>
     <string name="details_reason_full">Full</string>
     <string name="details_reason_no_trips">No trips left</string>
@@ -489,12 +491,14 @@
     <string name="riding_group">%1$s: %2$s</string>
     <string name="riding_status_pending">Pending</string>
     <string name="riding_status_accepted">Accepted</string>
+    <string name="riding_status_partly">Partly accepted</string>
     <string name="riding_status_declined">Declined</string>
     <string name="riding_status_withdrawn">Withdrawn</string>
     <string name="riding_status_left">You left</string>
     <string name="riding_status_removed">Removed by host</string>
     <string name="riding_details_title">Request details</string>
     <string name="riding_card_accepted_title">You’re in!</string>
+    <string name="riding_card_partly_title">Some days accepted</string>
     <string name="riding_card_pending_title">Waiting for the host</string>
     <string name="riding_fact_days">Your days</string>
     <string name="riding_fact_until">Until</string>

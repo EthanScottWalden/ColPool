@@ -59,6 +59,18 @@ class DetailsScreenshotTest {
         DetailsContent(st, DetailsActions())
     }
 
+    @Config(sdk = [36], qualifiers = "w360dp-h2300dp-xxhdpi", application = Application::class)
+    @Test fun selectAllWithConflict() = shoot("series_details_select_all") {
+        val s = DetailsTestData.open()
+        val states = DetailsRules.dayStates(s, io.github.ethanscottwalden.colpool.ui.search.SearchTestData.NOW, setOf(Wed))
+        val st = DetailsUiState(
+            series = s, distanceTenths = 41, firstNameHint = "Ava", profile = DetailsTestData.AVA, profileLoaded = true,
+            options = DetailsTestData.OPTIONS, campusNames = campus, currentYear = 2026, activeDay = Mon,
+            dayStates = states, picked = DetailsRules.pickAll(states, emptySet()),
+        )
+        DetailsContent(st, DetailsActions())
+    }
+
     @Test fun alreadyRequested() = shoot("series_details_already_requested") {
         DetailsContent(base(emptySet()).copy(standing = Standing.AlreadyRequested), DetailsActions())
     }

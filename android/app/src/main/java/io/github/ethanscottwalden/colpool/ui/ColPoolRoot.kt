@@ -97,7 +97,7 @@ fun ColPoolRoot(
     // Opening a series from Search fills the details; closing it forgets them.
     LaunchedEffect(searchState.openedSeriesId) {
         val r = searchState.results.firstOrNull { it.series.id == searchState.openedSeriesId }
-        if (r != null) details.open(r.series, r.distanceTenths, searchState.hostNames[r.series.hostId], searchState.prefs) else details.reset()
+        if (r != null) details.open(r.series, r.distanceTenths, searchState.hostNames[r.series.hostId], searchState.prefs, r.conflictDays) else details.reset()
     }
 
     LaunchedEffect(state) {

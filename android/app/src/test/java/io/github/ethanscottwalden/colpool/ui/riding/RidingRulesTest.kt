@@ -68,8 +68,17 @@ class RidingRulesTest {
         assertFalse(RidingRules.showLeaveAll(pen)); assertTrue(RidingRules.showWithdrawAll(pen))
         assertTrue(RidingRules.showLeaveAll(both)); assertTrue(RidingRules.showWithdrawAll(both))
         assertFalse(RidingRules.showLeaveAll(ended)); assertFalse(RidingRules.showWithdrawAll(ended))
-        assertEquals(DayStatus.Accepted, RidingRules.overall(both))
-        assertEquals(DayStatus.Pending, RidingRules.overall(pen))
+    }
+
+    @Test fun standingTellsMixedFromFullyAccepted() {
+        assertEquals(RideStanding.Accepted, RidingRules.standing(request("a", 1, "mon" to "accepted", "tue" to "accepted")))
+        assertEquals(RideStanding.Accepted, RidingRules.standing(request("a", 1, "mon" to "accepted", "tue" to "declined", "wed" to "left")))
+        assertEquals(RideStanding.Partly, RidingRules.standing(request("a", 1, "mon" to "accepted", "tue" to "pending")))
+        assertEquals(RideStanding.Partly, RidingRules.standing(request("a", 1, "mon" to "accepted", "tue" to "pending", "wed" to "declined")))
+        assertEquals(RideStanding.Pending, RidingRules.standing(request("a", 1, "mon" to "pending", "tue" to "declined")))
+        assertEquals("Partly accepted", res.getString(RidingRules.standingText(RideStanding.Partly)))
+        assertEquals("Accepted", res.getString(RidingRules.standingText(RideStanding.Accepted)))
+        assertEquals("Some days accepted", res.getString(RidingRules.standingTitle(RideStanding.Partly)))
     }
 
     @Test fun peopleAreTheHostThenOtherRidersAndNeverTheRider() {

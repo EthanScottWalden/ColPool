@@ -168,7 +168,7 @@ class SearchRulesTest {
         assertEquals("1 series near you", SearchText.count(res, 1, true))
         assertEquals("8 series near you", SearchText.count(res, 8, true))
         assertEquals("2 series with an open seat", SearchText.count(res, 2, false))
-        assertEquals(listOf("open", "full", "no trips left", "not needed"), DayState.entries.map { SearchText.dayState(res, it) })
+        assertEquals(listOf("open", "full", "no trips left", "not needed", "conflict"), DayState.entries.map { SearchText.dayState(res, it) })
     }
 
     // ---- parsing ----

@@ -6,7 +6,10 @@ import io.github.ethanscottwalden.colpool.data.search.GeoPoint
 import io.github.ethanscottwalden.colpool.data.series.HostedSeries
 import io.github.ethanscottwalden.colpool.ui.series.ReviewFormat
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
+import io.github.ethanscottwalden.colpool.data.search.Commitment
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -14,7 +17,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** How one weekday of a series looks to this rider. */
-enum class DayState { Open, Full, NoTripsLeft, NotNeeded }
+enum class DayState { Open, Full, NoTripsLeft, NotNeeded, Conflict }
 
 /** One series that qualifies, with what its card shows. [distanceTenths] is null when the rider has no starting coordinates. */
 data class SearchResult(
@@ -24,6 +27,8 @@ data class SearchResult(
     val days: List<Pair<SeriesWeekday, DayState>>,
     /** The first picked weekday that is open: its times are shown. */
     val firstOpen: SeriesWeekday,
+    /** Weekdays of the series that conflict with days the rider hosts or is accepted on (RC-32), whether picked or not. */
+    val conflictDays: Set<SeriesWeekday> = emptySet(),
 ) {
     override fun toString(): String = "SearchResult(redacted)"
 }
@@ -52,16 +57,43 @@ object SearchRules {
     fun hasTripsLeft(s: HostedSeries, weekdayId: String, now: Instant): Boolean = s.lastDepartureAt[weekdayId]?.isAfter(now) == true
 
     /** No trips left is checked before seats: a day with no trips left is over whatever its seats say. */
-    fun dayState(s: HostedSeries, w: SeriesWeekday, picked: Set<SeriesWeekday>, now: Instant): DayState = when {
+    fun dayState(s: HostedSeries, w: SeriesWeekday, picked: Set<SeriesWeekday>, now: Instant, conflicts: Set<SeriesWeekday> = emptySet()): DayState = when {
         w !in picked -> DayState.NotNeeded
         !hasTripsLeft(s, w.id, now) -> DayState.NoTripsLeft
+        w in conflicts -> DayState.Conflict
         (s.openSeats[w.id] ?: 0) <= 0 -> DayState.Full
         else -> DayState.Open
     }
 
     /** Qualifies when at least one picked weekday has an open seat and trips left. */
-    fun qualifies(s: HostedSeries, picked: Set<SeriesWeekday>, now: Instant): Boolean =
-        SeriesWeekday.entries.any { it.id in s.weekdayIds && dayState(s, it, picked, now) == DayState.Open }
+    fun qualifies(s: HostedSeries, picked: Set<SeriesWeekday>, now: Instant, conflicts: Set<SeriesWeekday> = emptySet()): Boolean =
+        SeriesWeekday.entries.any { it.id in s.weekdayIds && dayState(s, it, picked, now, conflicts) == DayState.Open }
+
+    /**
+     * Weekdays of [s] that conflict with [commitments], mirroring the server's `conflictingWeekdays` (RC-32, ADR 0007): a weekday
+     * conflicts only when both share an actual ride date on it, today or later (Pacific), inside both date ranges. [today] is `yyyy-MM-dd`.
+     * Trips left is not used.
+     */
+    fun conflictDays(s: HostedSeries, commitments: List<Commitment>, today: String): Set<SeriesWeekday> {
+        val out = HashSet<SeriesWeekday>()
+        for (c in commitments) {
+            val start = maxOf(s.startDate, c.startDate, today)
+            val end = minOf(s.endDate, c.endDate)
+            if (start > end) continue
+            val from = runCatching { LocalDate.parse(start) }.getOrNull() ?: continue
+            val to = runCatching { LocalDate.parse(end) }.getOrNull() ?: continue
+            for (w in SeriesWeekday.entries) {
+                if (w.id !in s.weekdayIds || w.id !in c.weekdayIds || w in out) continue
+                // A date on this weekday exists in the range when one falls within its first seven days.
+                val first = from.with(java.time.temporal.TemporalAdjusters.nextOrSame(w.dayOfWeek))
+                if (!first.isAfter(to)) out += w
+            }
+        }
+        return out
+    }
+
+    /** The Pacific calendar date of [now] as `yyyy-MM-dd`. */
+    fun pacificToday(now: Instant): String = now.atZone(ZoneId.of("America/Los_Angeles")).toLocalDate().toString()
 
     /**
      * The qualifying series, nearest first when [start] is known (ties: start date, then id). Without [start] there is no
@@ -74,13 +106,18 @@ object SearchRules {
         me: String?,
         requested: Set<String>,
         start: GeoPoint?,
+        commitments: List<Commitment> = emptyList(),
     ): List<SearchResult> {
+        val today = pacificToday(now)
         val results = series.asSequence()
-            .filter { it.hostId.isNotBlank() && it.hostId != me && it.id !in requested && qualifies(it, picked, now) }
-            .map { s ->
-                val days = SeriesWeekday.entries.filter { it.id in s.weekdayIds }.map { it to dayState(s, it, picked, now) }
+            .filter { it.hostId.isNotBlank() && it.hostId != me && it.id !in requested }
+            // Hidden only when every one of its days conflicts; otherwise shown with those days disabled (owner decision 2026-12-07, #202).
+            .map { it to conflictDays(it, commitments, today) }
+            .filter { (s, c) -> c.size < s.weekdayIds.size && qualifies(s, picked, now, c) }
+            .map { (s, conflicts) ->
+                val days = SeriesWeekday.entries.filter { it.id in s.weekdayIds }.map { it to dayState(s, it, picked, now, conflicts) }
                 val d = if (start != null && s.pickupLat != null && s.pickupLng != null) tenths(haversineMiles(start.lat, start.lng, s.pickupLat, s.pickupLng)) else null
-                SearchResult(s, d, days, days.first { it.second == DayState.Open }.first)
+                SearchResult(s, d, days, days.first { it.second == DayState.Open }.first, conflicts)
             }
         return results.sortedWith(compareBy<SearchResult>({ it.distanceTenths ?: Int.MAX_VALUE }, { it.series.startDate }, { it.series.id })).toList()
     }
@@ -108,6 +145,7 @@ object SearchText {
             DayState.Full -> R.string.search_day_full
             DayState.NoTripsLeft -> R.string.search_day_no_trips
             DayState.NotNeeded -> R.string.search_day_not_needed
+            DayState.Conflict -> R.string.search_day_conflict
         },
     )
 

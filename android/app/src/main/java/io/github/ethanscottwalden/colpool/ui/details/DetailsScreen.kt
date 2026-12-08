@@ -67,6 +67,7 @@ object DetailsTags {
     const val Safety = "details_safety"
     const val Picker = "details_picker"
     const val Request = "details_request"
+    const val PickAll = "details_pick_all"
     const val Warning = "details_warning"
     const val Error = "details_error"
     const val Already = "details_already"
@@ -85,6 +86,7 @@ class DetailsActions(
     val onRequest: () -> Unit = {},
     val onSend: () -> Unit = {},
     val onDismissConfirm: () -> Unit = {},
+    val onPickAll: () -> Unit = {},
 )
 
 /** Stateful Series Details. [onSent] runs once when the request was sent. */
@@ -95,7 +97,7 @@ fun SeriesDetailsScreen(viewModel: DetailsViewModel, onBack: () -> Unit, onSent:
     BackHandler { if (state.confirming) viewModel.dismissConfirm() else onBack() }
     DetailsContent(
         state,
-        DetailsActions(onBack, viewModel::selectDay, viewModel::togglePick, viewModel::openConfirm, viewModel::send, viewModel::dismissConfirm),
+        DetailsActions(onBack, viewModel::selectDay, viewModel::togglePick, viewModel::openConfirm, viewModel::send, viewModel::dismissConfirm, viewModel::pickAll),
         modifier,
     )
 }
@@ -194,6 +196,7 @@ private fun DayTabs(state: DetailsUiState, s: HostedSeries, active: SeriesWeekda
 private fun dayText(st: DayState, open: Int): String = when (st) {
     DayState.Open -> stringResource(R.string.details_day_open, open)
     DayState.Full -> stringResource(R.string.details_day_full)
+    DayState.Conflict -> stringResource(R.string.details_chip_conflict)
     else -> stringResource(R.string.details_day_no_trips)
 }
 
@@ -275,10 +278,11 @@ private fun Picker(state: DetailsUiState, s: HostedSeries, actions: DetailsActio
                         else -> when (state.dayStates[w]) {
                             DayState.Open -> stringResource(R.string.details_picker_open, s.openSeats[w.id] ?: 0)
                             DayState.NoTripsLeft -> stringResource(R.string.details_picker_no_trips)
+                            DayState.Conflict -> stringResource(R.string.details_chip_conflict)
                             else -> stringResource(R.string.details_picker_full)
                         }
                     }
-                    val cd = if (used) stringResource(R.string.details_day_cd, name, reason?.let { stringResource(DetailsRules.failureText(it)) } ?: sub) else stringResource(R.string.details_day_off_cd, name)
+                    val cd = if (used) stringResource(R.string.details_day_cd, name, reason?.let { stringResource(DetailsRules.failureText(it)) } ?: if (state.dayStates[w] == DayState.Conflict) stringResource(R.string.details_reason_conflict) else sub) else stringResource(R.string.details_day_off_cd, name)
                     DayChip(
                         selected = w in state.picked, enabled = w in state.selectable && !state.sending, onClick = { actions.onTogglePick(w) },
                         title = stringResource(w.shortName), sub = sub, subMaxLines = 2,
@@ -286,6 +290,10 @@ private fun Picker(state: DetailsUiState, s: HostedSeries, actions: DetailsActio
                         role = Role.Checkbox,
                     )
                 }
+            }
+            val canPickAll = state.standing == Standing.Requestable && !state.sending && state.selectable.isNotEmpty() && state.picked != state.selectable
+            OutlinedButton(onClick = actions.onPickAll, enabled = canPickAll, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(DetailsTags.PickAll)) {
+                Text(stringResource(R.string.details_pick_all))
             }
             RefusedLines(state)
             state.error?.let { ErrorBox(it) }
@@ -297,11 +305,15 @@ private fun Picker(state: DetailsUiState, s: HostedSeries, actions: DetailsActio
     }
 }
 
-/** The long conflict reason does not fit in a chip, so each refused day also gets a full line. */
+/** The long conflict reason does not fit in a chip, so each refused or conflicting day also gets a full line. */
 @Composable
 private fun RefusedLines(state: DetailsUiState) {
-    if (state.refused.isEmpty()) return
+    val known = state.dayStates.filter { (w, st) -> st == DayState.Conflict && w !in state.refused }.keys
+    if (state.refused.isEmpty() && known.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        known.sortedBy { it.ordinal }.forEach { w ->
+            Text(stringResource(R.string.details_refused_line, stringResource(w.fullName), stringResource(R.string.details_reason_conflict)), style = MaterialTheme.typography.bodyMedium)
+        }
         state.refused.entries.sortedBy { it.key.ordinal }.forEach { (w, r) ->
             Text(stringResource(R.string.details_refused_line, stringResource(w.fullName), stringResource(DetailsRules.failureText(r))), style = MaterialTheme.typography.bodyMedium)
         }

@@ -11,6 +11,9 @@ import io.github.ethanscottwalden.colpool.ui.hosting.HostRequestRules
 import io.github.ethanscottwalden.colpool.ui.requests.DayStatusWording
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
 
+/** How a request stands as a whole (US-12). [Partly]: some days accepted, others still pending. */
+enum class RideStanding { Accepted, Partly, Pending }
+
 /** One request on the Riding list, with its series. */
 data class RideItem(val request: IncomingRequest, val series: HostedSeries)
 
@@ -38,8 +41,31 @@ object RidingRules {
             if (s != null && s.active && liveDays(r).isNotEmpty()) RideItem(r, s.series) else null
         }
 
-    /** Accepted if any day is accepted, else pending. */
-    fun overall(r: IncomingRequest): DayStatus = if (acceptedDays(r).isNotEmpty()) DayStatus.Accepted else DayStatus.Pending
+    /**
+     * The request as a whole: [RideStanding.Accepted] when every live day is accepted, [RideStanding.Partly] when some live days are
+     * accepted and others still pending, else [RideStanding.Pending]. Ended days (declined, left, removed, withdrawn) don't count.
+     */
+    fun standing(r: IncomingRequest): RideStanding = when {
+        acceptedDays(r).isEmpty() -> RideStanding.Pending
+        pendingDays(r).isEmpty() -> RideStanding.Accepted
+        else -> RideStanding.Partly
+    }
+
+    /** The pill text for [standing]. */
+    @StringRes
+    fun standingText(s: RideStanding): Int = when (s) {
+        RideStanding.Accepted -> R.string.riding_status_accepted
+        RideStanding.Partly -> R.string.riding_status_partly
+        RideStanding.Pending -> R.string.riding_status_pending
+    }
+
+    /** The status card's headline for [standing]. */
+    @StringRes
+    fun standingTitle(s: RideStanding): Int = when (s) {
+        RideStanding.Accepted -> R.string.riding_card_accepted_title
+        RideStanding.Partly -> R.string.riding_card_partly_title
+        RideStanding.Pending -> R.string.riding_card_pending_title
+    }
 
     /** "Leave all days" shows when any day is accepted. */
     fun showLeaveAll(r: IncomingRequest): Boolean = acceptedDays(r).isNotEmpty()

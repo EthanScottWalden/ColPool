@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
 enum class SearchLoad { Idle, Loading, Loaded, Failed }
 
 data class SearchUiState(
@@ -176,13 +178,15 @@ class SearchViewModel(
         job = viewModelScope.launch {
             try {
                 val ids = SeriesWeekday.entries.filter { it in picked }.map { it.id }
-                val (series, start, requested) = coroutineScope {
+                val (series, start, requested, commitments) = coroutineScope {
                     val s = async { backend.searchSeries(ids) }
                     val p = async { backend.loadStartingPoint() }
                     val r = async { backend.loadRequestedSeriesIds() }
-                    Triple(s.await(), p.await(), r.await())
+                    // Conflicts only grey out what the backend would refuse anyway, so a failed read shows the plain list.
+                    val c = async { try { backend.loadCommitments() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() } }
+                    Quad(s.await(), p.await(), r.await(), c.await())
                 }
-                val results = SearchRules.rank(series, picked, clock.instant(), backend.currentUid(), requested, start)
+                val results = SearchRules.rank(series, picked, clock.instant(), backend.currentUid(), requested, start, commitments)
                 val missing = results.map { it.series.hostId }.distinct().filter { it !in hostCache }
                 coroutineScope { missing.map { h -> async { backend.loadHostFields(h)?.let { f -> hostCache[h] = f } } }.awaitAll() }
                 _state.update {
