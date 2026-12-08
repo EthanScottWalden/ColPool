@@ -4,7 +4,7 @@ Maps every pass/fail sentence in [SPEC.md §3](../SPEC.md#3-user-stories--accept
 
 ## Summary
 
-**Totals (100 checked sentences across US-01 to US-17):** 89 Pass (automated), 8 Needs device check, 3 Gap, 0 failing tests.
+**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 87 Pass (automated), 9 Needs device check, 4 Gap, 0 failing tests.
 
 **Run:** 2026-12-08 on branch `feature/48-acceptance-checklist`, base commit `3afa045` (docs-only changes on top), WSL2 sandbox.
 
@@ -16,12 +16,12 @@ Maps every pass/fail sentence in [SPEC.md §3](../SPEC.md#3-user-stories--accept
 
 Not run here: `npm run test:e2e` (blocked in the agent sandbox), device checks, and anything that calls real Google services.
 
-**Needs device check (owner):** 01.3 real sign-in against Auth; 02.2 and 03.2 real Places autocomplete; 04.3 real Routes results; 09.7 search under 3 seconds; 15.2 notification within 10 seconds; 17.3 CSV opens in Excel; 17.9 Android share sheet.
+**Needs device check (owner):** 01.3 real sign-in against Auth; 02.2 and 03.2 real Places autocomplete; 03.6 the public-places note text (screenshots only, no text assertion); 04.3 real Routes results; 09.7 search under 3 seconds; 15.2 notification within 10 seconds; 17.3 CSV opens in Excel; 17.9 Android share sheet.
 
 **Gaps (proposed defect Issues, linked to #53):**
 
 - **G1 (row 01.4):** "Add a test that sign-up never sets the institution claim" (no assertion in `signUp.test.ts`; the claim is only set by the developer script, which is tested).
-- **G2 (rows 06.2, 09.5):** "Add a test that search excludes cancelled series and series past their end date" (`FirebaseSearchBackend` and its `status == active` query have no test; the stored state it relies on is tested in `closeSeries`, `cancelSeries` and `endSeries`).
+- **G2 (rows 05.2, 06.2, 09.5):** "Add tests that the Hosting and Search queries leave out cancelled series and series past their end date" (the `status == active` queries in `FirebaseSearchBackend` have no test; the stored state they rely on is tested in `closeSeries`, `cancelSeries` and `endSeries`, and a cancelled series has no open weekday, so Search already leaves it out indirectly. Low impact).
 
 Known-limitations list: [known-limitations.md](known-limitations.md).
 
@@ -72,7 +72,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | 03.3 | Start and end date are saved as the first and last riding days in that range (ADR 0019) | F:validation/series.test.ts "validateSeriesInput: snapped dates (ADR 0019)" (incl. DST weeks); F:functions/postSeries.test.ts "saves the snapped dates the review stored..." | Pass (automated) |
 | 03.4 | Campus drop-off and pickup points come from the university list and can differ by weekday and direction (RC-11) | F:validation/series.test.ts "unknownCampusPoint"; F:functions/routePreview.test.ts "orders waypoints per direction..."; F:rules/no-client-writes.test.ts "consented students cannot write campusPoints"; A:series/CreateSeriesViewModelTest unknownCampusPointIsRefused, campusPointsLoadAndFailureCanRetry | Pass (automated) |
 | 03.5 | Each weekday and direction can have its own ordered stops, each with an address and minutes spent (0 to 120) | F:validation/series.test.ts "notInteger and outOfRange for ... stop minutes"; A:series/SeriesFormTest stopMinutesRangeAndStopCap; A:series/CreateSeriesViewModelTest stopCapIsTenPerDirectionAndIndependent; S:create_series_add_stop_sheet, review_one_stop | Pass (automated) |
-| 03.6 | While entering the pickup spot and stops, the host sees a note recommending public places (RC-05) | S:create_series_empty (pickup note), S:create_series_add_stop_sheet (stop note). No assertion on the text itself. | Pass (automated) |
+| 03.6 | While entering the pickup spot and stops, the host sees a note recommending public places (RC-05) | S:create_series_empty (pickup note), S:create_series_add_stop_sheet (stop note). No assertion on the text itself. | Needs device check |
 | 03.7 | Cannot post if a required field is missing or outside its allowed range (RC-30) | F:validation/series.test.ts "notInteger and outOfRange...", "tooLong: vehicle..."; A:series/SeriesFormTest priceRange, datesAndWeekdayRange, vehicleLimit; A:series/CreateSeriesViewModelTest limitsAreEnforcedWhileTyping, clientChecksBlockTheCall | Pass (automated) |
 | 03.8 | Cannot post if the start date is in the past | F:validation/series.test.ts "startInPast and endBeforeStart", DST "today is 2026-03-08...", "uses Pacific, not UTC, for today"; F:functions/postSeries.test.ts "fails when the start date has passed since review" | Pass (automated) |
 | 03.9 | Cannot post if the end date is before the start date | F:validation/series.test.ts "startInPast and endBeforeStart" | Pass (automated) |
@@ -99,7 +99,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | # | Pass/fail sentence | Evidence | Result |
 |---|---|---|---|
 | 05.1 | The host sees every series they host that is not cancelled and not past its end date, with the full schedule and, per weekday, the accepted riders and the open seats | A:hosting/HostingViewModelTest loadsCampusNamesAndShowsTheSeries, liveUpdatesReplaceTheList, openingSelectsTheFirstDayAndDaysSwitch; A:hosting/HostedSeriesParserTest; A:hosting/HostActionsTest ridersAreOrderedByAcceptanceThenNameAndShowTheirAcceptedDays, rostersAreListenedToPerAcceptedWeekdayAndNamesAreRead; F:rules/rosters.test.ts (host reads rosters); S:hosting_list, hosted_series_details, host_actions_riders | Pass (automated) |
-| 05.2 | A cancelled series disappears from the host's list | A:hosting/HostingViewModelTest aSeriesThatDisappearsClosesItsDetails; F:functions/closeSeries.test.ts "one transaction: the full cancelled state". The client's Firestore filter on status is not itself tested (see Gap G2). | Pass (automated) |
+| 05.2 | A cancelled series disappears from the host's list | A:hosting/HostingViewModelTest aSeriesThatDisappearsClosesItsDetails; F:functions/closeSeries.test.ts "one transaction: the full cancelled state". The client's Firestore filter on status is not itself tested (see Gap G2). | Gap |
 | 05.3 | Series whose end date has passed no longer appear (RC-17) | A:hosting/HostingViewModelTest pastEndDateIsHidden; A:hosting/HostingTextTest endedSeriesAreHiddenAndTodayStillShows, pacificDateAcrossTheFallBackDaylightSaving, pacificDateAcrossTheSpringForwardDaylightSaving; F:functions/endSeries.test.ts | Pass (automated) |
 
 ## US-06 – Cancel a Ride Series
@@ -201,7 +201,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | 15.8 | A series the user has a pending or accepted request on is cancelled (rider) | F:functions/cancelSeries.test.ts "the host cancels: ... one series_cancelled per rider (pending-only included)" | Pass (automated) |
 | 15.9 | A series the user hosts, or has a pending or accepted request on, reaches its end date (host and riders) | F:functions/endSeries.test.ts "running twice sends exactly one series_ended each, pending-only riders included", "closes a series that ended yesterday..." at 12:05 AM Pacific in both DST weeks; F:functions/closeSeries.test.ts "one transaction: end tells riders and the host once" | Pass (automated) |
 | 15.10 | When a series is cancelled or ends, pending weekdays become declined without separate decline notifications | F:functions/closeSeries.test.ts (pending days declined, one notice per person); F:functions/endSeries.test.ts "ends a series entered Mon-Fri but saved Tue-Thu..." | Pass (automated) |
-| 15.11 | Notification text uses plain terms and never includes starting addresses or emails (RC-05, RC-29) | F:functions/notifications.test.ts "never leaks private sentinels", "notifications module source never mentions private details..." | Pass (automated) |
+| 15.11 | Notification text uses plain terms and never includes starting addresses or emails (RC-05, RC-29) | F:functions/notifications.test.ts "never leaks private sentinels", `describe("notifications module source")` "never mentions private details, starting addresses or email" | Pass (automated) |
 
 ## US-16 – Notification History
 

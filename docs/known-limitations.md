@@ -20,7 +20,7 @@ What this means in the product: a student who is not in the app learns of an eve
 
 ## Accepted risks
 
-SPEC lists RISK-01 to RISK-14. RISK-03 is mitigated by design, not accepted: seat counts and request states change atomically (RC-15), and the race tests are in the [checklist](acceptance-checklist.md). The others remain at least partly open in the MVP. "Accepted" is SPEC's own word where it uses it; where SPEC says "watch" or "monitor", the entry says so.
+SPEC lists RISK-01 to RISK-14. RISK-03 isn't listed here: it is mitigated by atomic transactions (RC-15), with race tests listed in the [checklist](acceptance-checklist.md). The others remain at least partly open in the MVP. "Accepted" is SPEC's own word where it uses it; where SPEC says "watch" or "monitor", the entry says so.
 
 | Risk | SPEC wording | MVP position |
 |---|---|---|
