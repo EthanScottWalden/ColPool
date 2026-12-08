@@ -44,6 +44,13 @@ object HostRequestRules {
     fun pendingCount(requests: List<IncomingRequest>, activeSeriesIds: Set<String>): Int =
         requests.count { it.seriesId in activeSeriesIds && hasPending(it) }
 
+    /**
+     * Per-series count of requests with a pending day, for the Hosting list rows. Same rule as [pendingCount] (via [listed]),
+     * so the values over [activeSeriesIds] sum to the badge. Series with none are left out.
+     */
+    fun pendingBySeries(requests: List<IncomingRequest>, activeSeriesIds: Collection<String>): Map<String, Int> =
+        activeSeriesIds.distinct().associateWith { listed(requests, it).size }.filterValues { it > 0 }
+
     /** A request's days in Mon..Fri order; days that are not a weekday of the app, or have an unknown status, are skipped. */
     fun orderedDays(r: IncomingRequest): List<Pair<SeriesWeekday, DayStatus>> =
         r.days.mapNotNull { d -> SeriesWeekday.fromId(d.weekdayId)?.let { it to status(d.status) } }

@@ -37,6 +37,15 @@ class HostingScreenshotTest {
 
     @Test fun list() = shoot("hosting_list") { HostingListContent(HostingTestData.state(threeSeries()), HostingActions()) }
 
+    /** Two series on the same weekdays with different date ranges; the first has two requests waiting. */
+    @Test fun listSameWeekdaysPending() = shoot("hosting_list_pending") {
+        val two = listOf(
+            HostingTestData.series("s1", HostingTestData.doc(weekdays = listOf("mon", "wed"), start = "2026-12-07", end = "2026-12-30", pickup = "Mission Grove Plaza, Ralphs lot, Riverside, CA")),
+            HostingTestData.series("s2", HostingTestData.doc(weekdays = listOf("mon", "wed"), start = "2027-01-04", end = "2027-02-24", pickup = "Mission Grove Plaza, Ralphs lot, Riverside, CA")),
+        )
+        HostingListContent(HostingTestData.state(two), HostingActions(), pendingBySeries = mapOf("s1" to 2))
+    }
+
     @Config(sdk = [36], qualifiers = "w360dp-h1150dp-xxhdpi", application = Application::class)
     @Test fun details() = shoot("hosted_series_details") {
         HostedSeriesDetailsContent(HostingTestData.state(threeSeries(), selectedId = "s1", activeDay = SeriesWeekday.Tue), HostingActions())
