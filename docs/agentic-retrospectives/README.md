@@ -6,7 +6,7 @@ One file per week, **Sunday through Saturday** (Pacific), named by its Sunday: `
 The owner presents a weekly progress update for CSCI 5520 (Sunday deadline). Each weekly file ends with a **Presentation notes** section, kept current on every docs pass, so the slides become copy-over instead of reconstruction. The headings follow the course slide template.
 - **Write it as you go**, not at the end of the week. Add a feature row when an Issue's PR merges into `dev`, and a decision or problem when it happens.
 - **Plain language**, short enough to paste into a slide cell: about 80 characters for table cells and 1–3 sentences for boxes.
-- **Time per Issue (owner decision 2026-11-23).** The lead logs agent time for each Issue it works on. It records Pacific clock times (`date`) when it claims the Issue, at each session start and end, at the dev PR, and at the merge. Time spent waiting on the owner is left out. The owner reports any human action that takes significant time, and the lead logs that number as given. The "Who + hours" cell reads `Agent ~Xh, Ethan Yh`. An Issue worked on before 2026-11-23 has no log, so its time is rebuilt from GitHub and git timestamps and marked `(est.)`, or left as `?`.
+- **No time tracking (owner decision 2026-12-07).** The lead no longer logs clock times or hours per Issue, and new files have no Time log. This replaces the 2026-11-23 per-Issue time log; older files keep theirs as written.
 - Owner interventions [14] lists only interventions with a positive outcome; negative ones go in [13] or [15] (owner decision 2026-12-02).
 - **Walkthrough paths** must be real files, checked in the repo. Only add a line number after reading the file.
 - **Evidence only**, as for the rest of the file: cite PRs, commits and decisions; mark anything unverified.
@@ -30,10 +30,6 @@ The owner presents a weekly progress update for CSCI 5520 (Sunday deadline). Eac
 ## Changes made
 ## Open follow-ups
 
-## Time log
-| Issue | Date | Start–end (PT) | Who | What | Minutes |
-|---|---|---|---|---|---|
-
 ## Presentation notes
 (Order and headings match the CSCI 5520 deck; slide numbers in brackets. Only work since the last update counts.)
 ### What changed this week [2]
@@ -42,9 +38,9 @@ The owner presents a weekly progress update for CSCI 5520 (Sunday deadline). Eac
 - Biggest remaining challenge: <specific blocker, instability or unfinished capability>
 - Evidence to show: <live screens, test results, Issue refs>
 ### Feature progress [3+] (one row per Issue worked on this week, in demo order)
-| GH Issue | Feature + result | Tech / concepts | Who + hours | AI / agent tooling |
+| GH Issue | Feature + result | Tech / concepts | Who | AI / agent tooling |
 |---|---|---|---|---|
-| #N | <title>. Result: <what now works> | <stack, patterns> | Agent ~Xh, Ethan Yh | Claude Code: <agents used> |
+| #N | <title>. Result: <what now works> | <stack, patterns> | Agent, Ethan | Claude Code: <agents used> |
 ### Demo roadmap [8] (same order as the feature table)
 | Order | Feature / Issue | What viewers will see | Who narrates | Proof it works |
 |---|---|---|---|---|
@@ -59,7 +55,7 @@ The owner presents a weekly progress update for CSCI 5520 (Sunday deadline). Eac
 ### Where the agent exceeded expectations [12]
 - What worked surprisingly well: <…>
 - What made it possible: <context, clear Issue, tests, architecture, constraints>
-- Evidence: <before/after, prompt, commit, tests, time comparison>
+- Evidence: <before/after, prompt, commit, tests>
 ### Where it fell short [13]
 - What didn't work: <wrong assumption, missed edge case, misleading confidence>
 - How it was found: <review, test, integration step>
