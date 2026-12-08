@@ -83,4 +83,26 @@ class HostRequestRulesTest {
         assertEquals(0, HostRequestRules.pendingCount(rs, setOf("s1")))
         assertEquals(1, HostRequestRules.pendingCount(rs, setOf("s1", "other")))
     }
+
+    @Test fun perSeriesCountsMixedDaysOnceAndSkipsDecided() {
+        val rs = listOf(
+            request("a", riderId = "a", days = arrayOf("mon" to "pending", "wed" to "accepted", "fri" to "pending")),
+            request("b", riderId = "b", days = arrayOf("mon" to "declined", "wed" to "accepted")),
+            request("c", seriesId = "s2", riderId = "c", days = arrayOf("tue" to "pending")),
+            request("d", seriesId = "s2", riderId = "d", days = arrayOf("tue" to "pending")),
+            request("e", seriesId = "s3", riderId = "e", days = arrayOf("tue" to "withdrawn")),
+        )
+        assertEquals(mapOf("s1" to 1, "s2" to 2), HostRequestRules.pendingBySeries(rs, listOf("s1", "s2", "s3")))
+    }
+
+    @Test fun perSeriesCountsIgnoreSeriesNotInTheActiveListAndSumToTheBadge() {
+        val rs = HostRequestsTestData.MIXED + listOf(
+            request("n", seriesId = "gone", riderId = "n", days = arrayOf("mon" to "pending")),
+            request("o", seriesId = "s2", riderId = "o", days = arrayOf("mon" to "pending")),
+        )
+        for (ids in listOf(listOf("s1"), listOf("s1", "s2"), listOf("s1", "s2", "gone"), listOf("s1", "s1"), emptyList())) {
+            assertEquals(HostRequestRules.pendingCount(rs, ids.toSet()), HostRequestRules.pendingBySeries(rs, ids).values.sum())
+        }
+        assertTrue("gone" !in HostRequestRules.pendingBySeries(rs, listOf("s1", "s2")))
+    }
 }

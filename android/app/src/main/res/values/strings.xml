@@ -254,6 +254,10 @@
         <item quantity="one">%1$d of %2$d seat open</item>
         <item quantity="other">%1$d of %2$d seats open</item>
     </plurals>
+    <plurals name="hosting_row_pending">
+        <item quantity="one">%1$d request waiting</item>
+        <item quantity="other">%1$d requests waiting</item>
+    </plurals>
     <string name="hosting_details_title">%1$s series</string>
     <string name="hosting_by_day">Riders by day</string>
     <string name="hosting_day_open">%1$d open</string>

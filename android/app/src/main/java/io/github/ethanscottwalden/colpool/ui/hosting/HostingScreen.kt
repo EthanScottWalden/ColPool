@@ -40,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -95,6 +96,7 @@ object HostingTags {
     const val RequestsHeading = "hosting_requests_heading"
     fun request(id: String) = "hosting_request_$id"
     fun badge(w: SeriesWeekday) = "hosting_seats_badge_${w.id}"
+    const val PendingBadge = "hosting_row_pending"
     fun row(id: String) = "hosting_row_$id"
     fun day(w: SeriesWeekday) = "hosting_day_${w.id}"
 }
@@ -121,9 +123,9 @@ class HostingActions(
 
 /** Stateful Hosting tab. */
 @Composable
-fun HostingTab(viewModel: HostingViewModel, onHostSeries: () -> Unit, modifier: Modifier = Modifier) {
+fun HostingTab(viewModel: HostingViewModel, onHostSeries: () -> Unit, modifier: Modifier = Modifier, pendingBySeries: Map<String, Int> = emptyMap()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HostingListContent(state, HostingActions(onHostSeries = onHostSeries, onOpen = viewModel::open, onRetry = viewModel::retry), modifier)
+    HostingListContent(state, HostingActions(onHostSeries = onHostSeries, onOpen = viewModel::open, onRetry = viewModel::retry), modifier, pendingBySeries)
 }
 
 /** Stateful details screen. */
@@ -171,7 +173,7 @@ internal fun Header(title: String, onBack: (() -> Unit)? = null, backTag: String
 }
 
 @Composable
-fun HostingListContent(state: HostingUiState, actions: HostingActions, modifier: Modifier = Modifier) {
+fun HostingListContent(state: HostingUiState, actions: HostingActions, modifier: Modifier = Modifier, pendingBySeries: Map<String, Int> = emptyMap()) {
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize()) {
             Header(stringResource(R.string.hosting_title))
@@ -190,7 +192,7 @@ fun HostingListContent(state: HostingUiState, actions: HostingActions, modifier:
                         Button(onClick = actions.onRetry, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(HostingTags.Retry)) { Text(stringResource(R.string.hosting_retry)) }
                     }
                     state.series.isEmpty() -> EmptyState()
-                    else -> state.series.forEach { SeriesRow(it, state.currentYear, actions.onOpen) }
+                    else -> state.series.forEach { SeriesRow(it, state.currentYear, pendingBySeries[it.id] ?: 0, actions.onOpen) }
                 }
             }
         }
@@ -206,7 +208,7 @@ private fun EmptyState() {
 }
 
 @Composable
-private fun SeriesRow(s: HostedSeries, year: Int, onOpen: (String) -> Unit) {
+private fun SeriesRow(s: HostedSeries, year: Int, pending: Int, onOpen: (String) -> Unit) {
     val res = LocalContext.current.resources
     val days = HostingText.weekdays(res, s.weekdayIds)
     val datesPrice = stringResource(R.string.hosting_dates_price, HostingText.dateRange(s.startDate, s.endDate, year), HostingText.price(res, s.priceDollars))
@@ -218,10 +220,24 @@ private fun SeriesRow(s: HostedSeries, year: Int, onOpen: (String) -> Unit) {
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(days, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            if (pending > 0) PendingBadge(pending)
             Text(s.pickupName, style = MaterialTheme.typography.bodyLarge)
-            Text(datesPrice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The dates tell same-weekday series apart, so they read at full strength, not as secondary text.
+            Text(datesPrice, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
             Text(seats, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** "2 requests waiting" on a series row; the row itself is the tap target. */
+@Composable
+private fun PendingBadge(count: Int) {
+    val text = pluralStringResource(R.plurals.hosting_row_pending, count, count)
+    Surface(
+        color = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, shape = RoundedCornerShape(50),
+        modifier = Modifier.testTag(HostingTags.PendingBadge).semantics { contentDescription = text },
+    ) {
+        Text(text, Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
     }
 }
 

@@ -61,7 +61,7 @@ class HostRequestsScreenshotTest {
     @Test fun hostingListBadge() = shoot("hosting_list_badge") {
         StudentShell(
             searchTab = {}, profileTab = {}, initialTab = 1, hostingBadge = 2,
-            hostingTab = { HostingListContent(HostingTestData.state(listOf(HostingTestData.series("s1"))), HostingActions(), it) },
+            hostingTab = { HostingListContent(HostingTestData.state(listOf(HostingTestData.series("s1"))), HostingActions(), it, pendingBySeries = mapOf("s1" to 2)) },
         )
     }
 
