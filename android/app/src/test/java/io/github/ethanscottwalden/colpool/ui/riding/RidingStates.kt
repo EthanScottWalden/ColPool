@@ -19,6 +19,17 @@ object RidingStates {
         series = mapOf("s1" to series("s1"), "s2" to series("s2", weekdays = listOf("tue", "thu"))),
     )
 
+    /** One request fully accepted, one partly accepted (Mon accepted, Tue pending), one pending: the three pills side by side. */
+    fun listMixed() = RidingUiState(
+        load = RidingLoad.Loaded, me = "me", names = NAMES, campusNames = HostingTestData.CAMPUS,
+        requests = listOf(
+            request("s1", 3_000, "mon" to "accepted", "wed" to "accepted"),
+            request("s2", 2_000, "mon" to "accepted", "tue" to "pending"),
+            request("s3", 1_000, "thu" to "pending"),
+        ),
+        series = mapOf("s1" to series("s1"), "s2" to series("s2", weekdays = listOf("mon", "tue")), "s3" to series("s3", weekdays = listOf("thu"))),
+    )
+
     fun empty() = RidingUiState(load = RidingLoad.Loaded, me = "me")
 
     fun details(

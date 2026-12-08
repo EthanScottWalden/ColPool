@@ -8,10 +8,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -26,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,13 +50,13 @@ const val NOTIFICATIONS_BADGE_TAG = "notifications_tab_badge"
 /** Index of the Notifications tab in the student footer. */
 const val NOTIFICATIONS_TAB = 3
 
-// Letter glyphs stand in for icons: material-icons is not an approved dependency yet.
-private enum class StudentTab(val label: Int, val glyph: String) {
-    Search(R.string.tab_search, "S"),
-    Hosting(R.string.tab_hosting, "H"),
-    Riding(R.string.tab_riding, "R"),
-    Notifications(R.string.tab_notifications, "N"),
-    Profile(R.string.tab_profile, "P"),
+// Outline icons drawn in NavIcons (material-icons is not an approved dependency); each tab also has its text label.
+private enum class StudentTab(val label: Int, val icon: ImageVector) {
+    Search(R.string.tab_search, NavIcons.Search),
+    Hosting(R.string.tab_hosting, NavIcons.Hosting),
+    Riding(R.string.tab_riding, NavIcons.Riding),
+    Notifications(R.string.tab_notifications, NavIcons.Notifications),
+    Profile(R.string.tab_profile, NavIcons.Profile),
 }
 
 /** Student footer with five tabs. Search, Profile and Hosting are real; the other tabs are placeholders until their Issues. */
@@ -85,7 +88,7 @@ fun StudentShell(
                         selected = selected == i,
                         onClick = { own = i; onTabSelected(i) },
                         icon = {
-                            val glyph = @Composable { Text(tab.glyph, Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleMedium) }
+                            val glyph = @Composable { Icon(tab.icon, contentDescription = null, modifier = Modifier.size(24.dp)) }
                             if (tab == StudentTab.Hosting && hostingBadge > 0) {
                                 val cd = pluralStringResource(R.plurals.hosting_tab_badge_cd, hostingBadge, hostingBadge)
                                 BadgedBox(badge = { Badge(Modifier.offset(x = 10.dp, y = (-4).dp).testTag(HOSTING_BADGE_TAG).semantics { contentDescription = cd }) { Text(hostingBadge.toString(), Modifier.clearAndSetSemantics {}) } }) { glyph() }

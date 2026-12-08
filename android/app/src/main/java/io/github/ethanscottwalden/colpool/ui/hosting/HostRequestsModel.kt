@@ -3,6 +3,7 @@ package io.github.ethanscottwalden.colpool.ui.hosting
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.data.requests.HostActionResult
 import io.github.ethanscottwalden.colpool.data.requests.HostProfile
 import io.github.ethanscottwalden.colpool.data.requests.IncomingRequest
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
@@ -42,6 +43,13 @@ object HostRequestRules {
     /** Requests with a pending day across [activeSeriesIds] (the Hosting tab badge). */
     fun pendingCount(requests: List<IncomingRequest>, activeSeriesIds: Set<String>): Int =
         requests.count { it.seriesId in activeSeriesIds && hasPending(it) }
+
+    /**
+     * Per-series count of requests with a pending day, for the Hosting list rows. Same rule as [pendingCount] (via [listed]),
+     * so the values over [activeSeriesIds] sum to the badge. Series with none are left out.
+     */
+    fun pendingBySeries(requests: List<IncomingRequest>, activeSeriesIds: Collection<String>): Map<String, Int> =
+        activeSeriesIds.distinct().associateWith { listed(requests, it).size }.filterValues { it > 0 }
 
     /** A request's days in Mon..Fri order; days that are not a weekday of the app, or have an unknown status, are skipped. */
     fun orderedDays(r: IncomingRequest): List<Pair<SeriesWeekday, DayStatus>> =
@@ -98,4 +106,69 @@ object HostActionRules {
 
     /** `Rides Tue, Thu`. */
     fun ridesText(res: Resources, days: List<SeriesWeekday>): String = res.getString(R.string.host_rider_rides, days.joinToString(", ") { res.getString(it.shortName) })
+}
+
+/** A bulk accept or decline waiting for the host's confirmation sheet (#201): every pending day of one request. */
+data class BulkConfirm(val requestId: String, val riderId: String, val accept: Boolean, val days: List<SeriesWeekday>)
+
+/** What happened to one day of a bulk action. */
+sealed interface DayOutcome {
+    /** The backend decided the day. */
+    data object Done : DayOutcome
+
+    /** The backend refused the day. [reason] is `details.reason`, or null for a network or unknown failure. */
+    data class Refused(val reason: String?) : DayOutcome
+
+    /** The day was no longer pending when its turn came, so no call was made. */
+    data object Skipped : DayOutcome
+}
+
+/** The per-day outcomes of a bulk action, Monday first. */
+data class BulkResult(val riderId: String, val accept: Boolean, val outcomes: List<Pair<SeriesWeekday, DayOutcome>>)
+
+/** Accept all and decline all (#201): ordering and wording, as pure rules. */
+object HostBulkRules {
+    /** A bulk action needs at least two pending days; one day uses the normal buttons. */
+    const val MIN_DAYS = 2
+
+    fun canBulk(r: IncomingRequest): Boolean = HostRequestRules.pendingDays(r).size >= MIN_DAYS
+
+    /** The days to decide: Monday first. */
+    fun inOrder(days: List<SeriesWeekday>): List<SeriesWeekday> = days.distinct().sortedBy { it.ordinal }
+
+    fun outcome(result: HostActionResult): DayOutcome = when (result) {
+        HostActionResult.Done -> DayOutcome.Done
+        is HostActionResult.Failed -> if (result.reason == "day-not-pending") DayOutcome.Skipped else DayOutcome.Refused(result.reason)
+    }
+
+    /** `Monday`, `Monday and Wednesday`, `Monday, Wednesday and Friday`. */
+    fun dayList(res: Resources, days: List<SeriesWeekday>): String {
+        val names = days.map { res.getString(it.fullName) }
+        return if (names.size <= 1) names.joinToString("") else res.getString(R.string.host_bulk_list_and, names.dropLast(1).joinToString(", "), names.last())
+    }
+
+    /** Why one day wasn't decided, as a sentence. No raw codes, and nothing about the rider's other schedule. */
+    fun refusal(res: Resources, day: String, accept: Boolean, o: DayOutcome): String {
+        val verb = res.getString(if (accept) R.string.host_bulk_verb_accepted else R.string.host_bulk_verb_declined)
+        val id = when ((o as? DayOutcome.Refused)?.reason) {
+            "full" -> R.string.host_bulk_refused_full
+            "conflict" -> R.string.host_bulk_refused_conflict
+            "no-trips-left" -> R.string.host_bulk_refused_no_trips
+            "series-not-active" -> R.string.host_bulk_refused_not_active
+            else -> if (o is DayOutcome.Skipped) R.string.host_bulk_refused_decided else R.string.host_bulk_refused_generic
+        }
+        return res.getString(id, day, verb)
+    }
+
+    /** `Accepted Maya for Monday and Wednesday. Friday is full, so it wasn't accepted.` */
+    fun summary(res: Resources, rider: String, r: BulkResult): String {
+        val done = r.outcomes.filter { it.second == DayOutcome.Done }.map { it.first }
+        val head = if (done.isEmpty()) res.getString(if (r.accept) R.string.host_bulk_none_accepted else R.string.host_bulk_none_declined, rider)
+        else res.getString(if (r.accept) R.string.host_bulk_done_accepted else R.string.host_bulk_done_declined, rider, dayList(res, done))
+        val rest = r.outcomes.filter { it.second != DayOutcome.Done }.map { (w, o) -> refusal(res, res.getString(w.fullName), r.accept, o) }
+        return (listOf(head) + rest).joinToString(" ")
+    }
+
+    /** True when every day was decided. */
+    fun allDone(r: BulkResult): Boolean = r.outcomes.all { it.second == DayOutcome.Done }
 }

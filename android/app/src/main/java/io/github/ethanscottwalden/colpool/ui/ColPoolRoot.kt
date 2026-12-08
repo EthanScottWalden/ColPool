@@ -78,6 +78,10 @@ fun ColPoolRoot(
     val notificationsState by notifications.state.collectAsState()
     val ridingState by riding.state.collectAsState()
     // Requests with a pending day on the series the host still has active.
+    // The per-row counts on the Hosting list come from the same rule, so they add up to the badge.
+    val pendingBySeries = remember(requestsState.all, hostingState.series) {
+        HostRequestRules.pendingBySeries(requestsState.all, hostingState.series.map { it.id })
+    }
     val pendingBadge = remember(requestsState.all, hostingState.series) {
         HostRequestRules.pendingCount(requestsState.all, hostingState.series.map { it.id }.toSet())
     }
@@ -97,7 +101,7 @@ fun ColPoolRoot(
     // Opening a series from Search fills the details; closing it forgets them.
     LaunchedEffect(searchState.openedSeriesId) {
         val r = searchState.results.firstOrNull { it.series.id == searchState.openedSeriesId }
-        if (r != null) details.open(r.series, r.distanceTenths, searchState.hostNames[r.series.hostId], searchState.prefs) else details.reset()
+        if (r != null) details.open(r.series, r.distanceTenths, searchState.hostNames[r.series.hostId], searchState.prefs, r.conflictDays) else details.reset()
     }
 
     LaunchedEffect(state) {
@@ -165,7 +169,7 @@ fun ColPoolRoot(
                 searchTab = { SearchTab(search, modifier = it) },
                 profileTab = { ProfileTab(profile, editProfile, addressSearch, onLogOut = { search.clearStoredPreferences(); session.logOut() }, modifier = it) },
                 ridingTab = { RidingTab(riding, modifier = it) },
-                hostingTab = { HostingTab(hosting, onHostSeries = { createSeries.reset(); shellTab = HOSTING_TAB; creatingSeries = true }, modifier = it) },
+                hostingTab = { HostingTab(hosting, onHostSeries = { createSeries.reset(); shellTab = HOSTING_TAB; creatingSeries = true }, modifier = it, pendingBySeries = pendingBySeries) },
             )
         }
         SessionState.Staff -> ExportScreen(export, onLogOut = { export.reset(); search.clearStoredPreferences(); session.logOut() })

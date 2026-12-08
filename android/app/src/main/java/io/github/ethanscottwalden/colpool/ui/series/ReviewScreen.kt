@@ -212,8 +212,17 @@ private fun SummaryCard(draft: ReviewDraft) {
                 Fact(R.string.review_dates, stringResource(R.string.review_dates_value, SeriesDates.display(draft.startDate), SeriesDates.display(draft.endDate)), null, Modifier.weight(1.3f))
                 Fact(R.string.review_riders, stringResource(R.string.review_riders_value, draft.maxRiders), stringResource(R.string.review_riders_sub), Modifier.weight(1f))
             }
-            Text(draft.vehicle, style = MaterialTheme.typography.bodyLarge)
+            VehicleLine(draft.vehicle)
         }
+    }
+}
+
+/** The vehicle line of a series summary card, labelled like the Pickup spot line above it (#192). */
+@Composable
+internal fun VehicleLine(vehicle: String) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Text(stringResource(R.string.review_vehicle).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(vehicle, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

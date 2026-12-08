@@ -59,9 +59,10 @@ Agents run Gradle through `android/scripts/sandbox-gradlew.sh <tasks>` (sandbox 
 
 Branch model: `feature/*` → `dev` → `staging` → `main`.
 
-- Branch from up-to-date `dev`: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>` or `docs/<slug>`. Create it with `git fetch origin` then `git checkout -b <branch> origin/dev`; never check out the local `dev` (the sandbox's read-only `.claude` files leave a half-switched tree; `DEVELOPMENT.md` §3).
-- **All changes reach `dev` through a PR** made with the GitHub script (`node .claude/hooks/github.mjs pr-create --base dev ...`). Never push directly to `dev`. The PR body says `Closes #N`. Merge with `node .claude/hooks/github.mjs pr-merge <n>` once CI passes and the work meets §4.
+- Branch from up-to-date `dev`: `feature/<issue#>-<slug>`, `fix/<issue#>-<slug>` or `docs/<slug>`. Create it with `git fetch origin` then `git checkout --no-track -b <branch> origin/dev` (with tracking, git writes the read-only `.git/config` and the switch stops halfway, 2026-12-08); never check out the local `dev` (the sandbox's read-only `.claude` files leave a half-switched tree; `DEVELOPMENT.md` §3).
+- **All changes reach `dev` through a PR** made with the GitHub script (`node .claude/hooks/github.mjs pr-create --base dev ...`). Never push directly to `dev`. The PR body says `Closes #N`. Merge with `node .claude/hooks/github.mjs pr-merge <n>` as soon as CI passes and the work meets §4. Don't hold a `dev` PR because a `dev` → `staging` PR is open: merge it, update that PR's review map, and have it re-checked (owner, 2026-12-08).
 - **When a task is complete and ready for human review**, open a PR from `dev` into `staging` (`node .claude/hooks/github.mjs pr-create --base staging --head dev ...`) with a short brief (§8). No checkboxes in PR descriptions (owner decision 2026-12-03).
+- **Every `dev` → `staging` PR carries a review map** (owner decision 2026-12-07): the whole diff sorted into **Must read**, **Skim** and **Skip**, each entry with the path, the lines and why. Security Rules, auth, consent, private data, contracts, seat and request paths, CI and `.claude/` guardrails, and `SPEC.md`/`INTENT.md`/`POLICY.md`/`CLAUDE.md` changes are always Must read. An **independent verifier** (review-map lens) checks the map against the diff, and the PR goes up only after it passes. Format: `DEVELOPMENT.md` §2 "Staging review map".
 - `staging` and `main` are human-only. The agent account can't push, approve or merge there, and must not try to work around that.
 - After the human merges a promotion into `staging` or `main`, the lead opens a `docs/sync-promotions` PR that merges `staging` and `main` back into `dev`, so `dev` is never shown as behind for merge commits alone (owner decision 2026-11-17).
 - After a `feature/*`, `fix/*` or `docs/*` PR merges into `dev`, the lead deletes its branch on GitHub (`node .claude/hooks/github.mjs branch-delete <branch>`, owner decision 2026-11-12).
@@ -89,6 +90,7 @@ Escalation depends on consequence, not branch. L2 and L3 apply inside `dev` too.
 
 ## 8. Talking to the human
 
+- **Only ask when the answer is genuinely open** (owner decision 2026-12-07). If one option clearly beats the others, even where an Issue says "decide in this Issue", don't ask: take it, record it on the Issue, and mention it in the brief (L1). Ask (L2) only when there's a real reason the owner might not pick the recommendation, and offer only the real alternatives, however many that is. L3 actions still need explicit approval.
 - **Questions:** use the structured choice UI. Put the recommended option first, marked "(Recommended)". Give each option a concrete practical effect. Never bury a question in a status update. If the UI isn't available, use this format:
 
   ```

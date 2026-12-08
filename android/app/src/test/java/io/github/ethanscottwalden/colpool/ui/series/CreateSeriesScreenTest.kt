@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.assertIsDisplayed
 import io.github.ethanscottwalden.colpool.ui.series.SeriesTestData.TODAY
 import io.github.ethanscottwalden.colpool.ui.theme.ColPoolTheme
@@ -66,5 +67,20 @@ class CreateSeriesScreenTest {
     @Test fun wholeFormErrorsShowInTheBox() {
         show(SeriesTestData.filled().copy(errors = listOf(io.github.ethanscottwalden.colpool.data.series.SeriesError("unavailable", ""))))
         composeRule.onNodeWithTag(SeriesTags.ErrorBox).assertIsDisplayed()
+    }
+
+    @Test fun stopTimeCanBeChangedOnAnAddedStop() {
+        var changed: List<Any>? = null
+        show(SeriesTestData.filled(), CreateSeriesActions(onStopMinutes = { w, d, i, m -> changed = listOf(w, d, i, m) }))
+        composeRule.onNodeWithTag(SeriesTags.changeStopTime(Direction.ToCampus, 0)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(SeriesTags.StopMinutes).performTextReplacement("20")
+        composeRule.onNodeWithTag(SeriesTags.StopTimeConfirm).performClick()
+        assertEquals(listOf(SeriesWeekday.Wed, Direction.ToCampus, 0, 20), changed)
+    }
+
+    @Test fun unselectedDayCannotBeEdited() {
+        show(SeriesTestData.filled())
+        composeRule.onNodeWithTag(SeriesTags.editDay(SeriesWeekday.Tue)).assertIsNotEnabled()
+        composeRule.onNodeWithTag(SeriesTags.editDay(SeriesWeekday.Mon)).assertIsEnabled()
     }
 }

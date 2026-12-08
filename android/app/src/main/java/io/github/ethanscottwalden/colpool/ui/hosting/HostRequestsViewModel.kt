@@ -46,6 +46,10 @@ data class HostRequestsUiState(
     val confirm: HostConfirm? = null,
     /** The id of the series whose "Cancel this series?" sheet is open. */
     val confirmCancel: String? = null,
+    /** The sheet that asks the host to confirm accepting or declining all of a request's pending days (#201). */
+    val bulkConfirm: BulkConfirm? = null,
+    /** What the last bulk action did, day by day, until it is dismissed. */
+    val bulkResult: BulkResult? = null,
     /** The message for the last refused action, until it is dismissed. */
     @StringRes val errorText: Int? = null,
     val seriesLoaded: Boolean = false,
@@ -131,7 +135,47 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
 
     fun askRemove(requestId: String, riderId: String, weekday: SeriesWeekday) = _state.update { if (it.busy) it else it.copy(confirm = HostConfirm.Remove(requestId, riderId, weekday), errorText = null) }
 
-    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null, confirmCancel = null, errorText = if (it.confirmCancel != null) null else it.errorText) }
+    /** Opens the accept-all or decline-all sheet for a request with two or more pending days. */
+    fun askBulk(requestId: String, accept: Boolean) = _state.update { s ->
+        val r = s.forSeries.firstOrNull { it.id == requestId }
+        if (s.busy || r == null || !HostBulkRules.canBulk(r)) s
+        else s.copy(bulkConfirm = BulkConfirm(r.id, r.riderId, accept, HostBulkRules.inOrder(HostRequestRules.pendingDays(r))), confirm = null, confirmCancel = null, errorText = null, bulkResult = null)
+    }
+
+    fun dismissBulkResult() = _state.update { it.copy(bulkResult = null) }
+
+    /**
+     * Runs the confirmed bulk action: one `decideRequestDay` per pending day, Monday first, one after the other, with
+     * [HostRequestsUiState.busy] held for the whole sequence. The days are re-read from the live request first and again
+     * before each call, so a day decided meanwhile is never called. A refusal on one day doesn't stop the rest.
+     */
+    fun confirmBulk() {
+        val c = _state.value.bulkConfirm ?: return
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, errorText = null, bulkResult = null) }
+        actionJob = viewModelScope.launch {
+            fun pendingNow() = _state.value.seriesRequests.firstOrNull { it.id == c.requestId }?.let { HostRequestRules.pendingDays(it) }.orEmpty().toSet()
+            // The days the sheet showed; any no longer pending is reported as skipped, never called.
+            val outcomes = mutableListOf<Pair<SeriesWeekday, DayOutcome>>()
+            for (w in HostBulkRules.inOrder(c.days)) {
+                if (w !in pendingNow()) {
+                    outcomes += w to DayOutcome.Skipped
+                    continue
+                }
+                val result = try {
+                    backend.decideDay(c.requestId, w.id, c.accept)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    HostActionResult.Failed(null)
+                }
+                outcomes += w to HostBulkRules.outcome(result)
+            }
+            _state.update { it.copy(busy = false, bulkConfirm = null, bulkResult = BulkResult(c.riderId, c.accept, outcomes)) }
+        }
+    }
+
+    fun dismissConfirm() = _state.update { if (it.busy) it else it.copy(confirm = null, bulkConfirm = null, confirmCancel = null, errorText = if (it.confirmCancel != null) null else it.errorText) }
 
     /** Opens the cancel-series sheet (US-06). Nothing is called until [confirmCancelSeries]. */
     fun askCancelSeries(seriesId: String) = _state.update { if (it.busy) it else it.copy(confirmCancel = seriesId, confirm = null, errorText = null) }
@@ -181,7 +225,7 @@ class HostRequestsViewModel(private val backend: HostRequestsBackend) : ViewMode
         seriesJob?.cancel()
         seriesJob = null
         openedSeriesId = null
-        _state.update { it.copy(forSeries = emptyList(), seriesRequests = emptyList(), rosters = emptyMap(), busy = false, confirm = null, confirmCancel = null, errorText = null, seriesLoaded = false, seriesFailed = false, opened = null) }
+        _state.update { it.copy(forSeries = emptyList(), seriesRequests = emptyList(), rosters = emptyMap(), busy = false, confirm = null, bulkConfirm = null, bulkResult = null, confirmCancel = null, errorText = null, seriesLoaded = false, seriesFailed = false, opened = null) }
     }
 
     /**

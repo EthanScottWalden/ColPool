@@ -1,0 +1,70 @@
+package io.github.ethanscottwalden.colpool.ui.shell
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+/**
+ * The five tab icons, drawn as outlines to match the prototype (magnifier, car, paper plane, bell, person). They are small vector
+ * paths in the app, so no icon library is needed. The stroke is black and is tinted by the tab's content color.
+ */
+internal object NavIcons {
+    private fun icon(name: String, block: PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).path(
+            stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block,
+        ).build()
+
+    private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
+        moveTo(cx - r, cy)
+        arcToRelative(r, r, 0f, true, true, 2 * r, 0f)
+        arcToRelative(r, r, 0f, true, true, -2 * r, 0f)
+        close()
+    }
+
+    val Search: ImageVector by lazy {
+        icon("search") {
+            circle(11f, 11f, 6.5f)
+            moveTo(16f, 16f); lineTo(21f, 21f)
+        }
+    }
+
+    val Hosting: ImageVector by lazy {
+        icon("car") {
+            // Body and roof.
+            moveTo(3f, 17f); lineTo(3f, 12f); lineTo(5.5f, 6.5f); lineTo(18.5f, 6.5f); lineTo(21f, 12f); lineTo(21f, 17f); close()
+            moveTo(3f, 12f); lineTo(21f, 12f)
+            // Wheels.
+            circle(7.5f, 17f, 2f)
+            circle(16.5f, 17f, 2f)
+        }
+    }
+
+    val Riding: ImageVector by lazy {
+        icon("plane") {
+            moveTo(21f, 3f); lineTo(3f, 10.5f); lineTo(10f, 13.5f); lineTo(13f, 21f); close()
+            moveTo(10f, 13.5f); lineTo(21f, 3f)
+        }
+    }
+
+    val Notifications: ImageVector by lazy {
+        icon("bell") {
+            moveTo(6f, 16f); lineTo(6f, 11f)
+            arcToRelative(6f, 6f, 0f, false, true, 12f, 0f)
+            lineTo(18f, 16f); lineTo(20f, 18f); lineTo(4f, 18f); close()
+            moveTo(10f, 21f); lineTo(14f, 21f)
+        }
+    }
+
+    val Profile: ImageVector by lazy {
+        icon("person") {
+            circle(12f, 8f, 4f)
+            moveTo(4f, 21f)
+            arcToRelative(8f, 8f, 0f, false, true, 16f, 0f)
+        }
+    }
+}

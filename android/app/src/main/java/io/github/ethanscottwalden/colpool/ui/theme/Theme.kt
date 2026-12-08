@@ -25,6 +25,9 @@ private val ColPoolColors = lightColorScheme(
     onSecondaryContainer = Ink,
 )
 
+/** The theme's colors, for contrast tests. */
+internal val ColPoolColorsForTest get() = ColPoolColors
+
 /** Light-only theme loosely following the prototype's palette. Fuller brand theming comes with later screens. */
 @Composable
 fun ColPoolTheme(content: @Composable () -> Unit) {

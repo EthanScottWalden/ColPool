@@ -42,6 +42,18 @@ class SearchScreenshotTest {
         SearchContent(state(picked, listOf(SearchTestData.far(), SearchTestData.mid(), SearchTestData.near(), SearchTestData.last())), SearchActions())
     }
 
+    @Test fun requestSentBanner() = shoot("search_request_sent_banner") {
+        SearchContent(state(setOf(SeriesWeekday.Mon), listOf(SearchTestData.near())).copy(requestSent = true), SearchActions())
+    }
+
+    @Config(sdk = [36], qualifiers = "w360dp-h1100dp-xxhdpi", application = Application::class)
+    @Test fun conflictingDaysDisabled() = shoot("search_conflicting_days") {
+        val picked = setOf(SeriesWeekday.Mon, SeriesWeekday.Wed, SeriesWeekday.Fri)
+        val commitments = listOf(io.github.ethanscottwalden.colpool.data.search.Commitment(setOf("mon"), "2026-11-30", "2027-01-28"))
+        val results = SearchRules.rank(listOf(SearchTestData.near(), SearchTestData.last()), picked, SearchTestData.NOW, "me", emptySet(), SearchTestData.RIDER, commitments)
+        SearchContent(SearchUiState(picked = picked, load = SearchLoad.Loaded, results = results, hostNames = names, currentYear = 2026), SearchActions())
+    }
+
     @Test fun noResults() = shoot("search_no_results") {
         SearchContent(state(setOf(SeriesWeekday.Fri), emptyList()), SearchActions())
     }

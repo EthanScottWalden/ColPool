@@ -18,6 +18,8 @@ class FakeSearchBackend : SearchBackend {
     var series: List<HostedSeries> = emptyList()
     var start: GeoPoint? = SearchTestData.RIDER
     var requested: Set<String> = emptySet()
+    var commitments: List<io.github.ethanscottwalden.colpool.data.search.Commitment> = emptyList()
+    var commitmentsError: Exception? = null
     var names: Map<String, String?> = emptyMap()
     /** Match fields per host (the first name still comes from [names]). */
     var matchFields: Map<String, HostMatchFields> = emptyMap()
@@ -37,6 +39,7 @@ class FakeSearchBackend : SearchBackend {
         return series.filter { s -> s.openSeats.any { (w, n) -> w in weekdayIds && n > 0 } }
     }
     override suspend fun loadStartingPoint() = start
+    override suspend fun loadCommitments(): List<io.github.ethanscottwalden.colpool.data.search.Commitment> { commitmentsError?.let { throw it }; return commitments }
     override suspend fun loadRequestedSeriesIds(): Set<String> { requestLists++; return requested }
     override suspend fun loadHostFields(hostId: String): HostMatchFields? {
         nameReads += hostId

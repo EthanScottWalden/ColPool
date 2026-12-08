@@ -64,12 +64,12 @@ class DetailsViewModel(
     private var openedId: String? = null
 
     /** Shows [series] now and reads the host's profile, the labels, the campus names and this rider's request in the background. */
-    fun open(series: HostedSeries, distanceTenths: Int?, firstNameHint: String?, prefs: MatchPreferences = MatchPreferences()) {
+    fun open(series: HostedSeries, distanceTenths: Int?, firstNameHint: String?, prefs: MatchPreferences = MatchPreferences(), conflicts: Set<SeriesWeekday> = emptySet()) {
         if (openedId == series.id) return
         reset()
         openedId = series.id
         val own = series.hostId.isNotBlank() && series.hostId == backend.currentUid()
-        val states = DetailsRules.dayStates(series, clock.instant())
+        val states = DetailsRules.dayStates(series, clock.instant(), conflicts)
         _state.value = DetailsUiState(
             series = series, distanceTenths = distanceTenths, firstNameHint = firstNameHint, prefs = prefs, currentYear = HostingText.yearOf(clock),
             activeDay = SeriesWeekday.entries.first { it.id in series.weekdayIds }, dayStates = states,
@@ -103,6 +103,11 @@ class DetailsViewModel(
     fun togglePick(w: SeriesWeekday) = _state.update { s ->
         if (s.standing != Standing.Requestable || s.sending || w !in s.selectable) s
         else s.copy(picked = if (w in s.picked) s.picked - w else s.picked + w, error = null)
+    }
+
+    /** Picks every selectable day at once (US-11). */
+    fun pickAll() = _state.update { s ->
+        if (s.standing != Standing.Requestable || s.sending) s else s.copy(picked = DetailsRules.pickAll(s.dayStates, s.refused.keys), error = null)
     }
 
     fun openConfirm() = _state.update { if (it.canSend) it.copy(confirming = true) else it }

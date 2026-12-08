@@ -121,7 +121,7 @@ entries: {
     seriesId, weekday,                       // weekday: mon | tue | wed | thu | fri | sat | sun
     role:  "host" | "rider",
     state: "hosting" | "accepted" | "pending",
-    startDate, endDate                       // local Pacific YYYY-MM-DD
+    startDate, endDate                       // local Pacific YYYY-MM-DD; the series' first and last riding days (ADR 0019)
   }
 }
 ```
@@ -192,7 +192,7 @@ Rules: the recipient (a consented student) may get and list; update may change o
 | `hostId` | string | Host uid. No host name copy; readers use `profiles` through RC-01. |
 | `status` | `"active"` \| `"cancelled"` \| `"ended"` | active to cancelled and active to ended only; both terminal. Never deleted (RC-24). |
 | `pickupSpot` | `{text, placeId, lat, lng}` | Chosen Places suggestion (RC-13). |
-| `startDate`, `endDate` | `PacificDate` (`YYYY-MM-DD`) | America/Los_Angeles dates. |
+| `startDate`, `endDate` | `PacificDate` (`YYYY-MM-DD`) | America/Los_Angeles dates: the first and last riding days, snapped by the backend from the host's entered range ([ADR 0019](adr/0019-snapped-series-dates.md)). Existing series are not backfilled. |
 | `priceDollars` | integer | 1 to 99 (RC-30). |
 | `vehicle` | string | At most 60 chars (RC-30). |
 | `maxRiders` | integer | 1 to 6 (RC-30). |

@@ -210,7 +210,9 @@ describe("routePreview (layer 1: fake Routes client)", () => {
     const { handler } = setup(new FakeRoutesClient({ leg }));
     const first = await handler(req(auth, { series: series() }));
     assert.match(first.draftId, /^[A-Za-z0-9]{20}$/);
-    assert.equal(first.inputHash, hashSeriesInput(series()));
+    // series() is Mon-only to Fri 2026-12-18; the stored input and its hash carry the snapped end, Mon 12-14.
+    const snappedSeries = series({ endDate: "2026-12-14" });
+    assert.equal(first.inputHash, hashSeriesInput(snappedSeries));
     const doc1 = (await db.collection(COLLECTIONS.seriesDrafts).doc(first.draftId).get()).data()!;
     assert.equal(doc1["hostId"], auth!.uid);
     assert.equal(doc1["status"], "reviewed");
@@ -221,9 +223,22 @@ describe("routePreview (layer 1: fake Routes client)", () => {
     assert.equal(second.draftId, first.draftId);
     const doc2 = (await db.collection(COLLECTIONS.seriesDrafts).doc(first.draftId).get()).data()!;
     assert.equal(doc2["input"].priceDollars, 7);
-    assert.equal(doc2["inputHash"], hashSeriesInput(changed));
+    assert.equal(doc2["inputHash"], hashSeriesInput({ ...changed, endDate: "2026-12-14" }));
     assert.ok(doc2["createdAt"].isEqual(doc1["createdAt"]));
     assert.ok(doc2["updatedAt"].toMillis() >= doc1["updatedAt"].toMillis());
+  });
+
+  it("stores the snapped dates and a hash of the snapped input", async () => {
+    const { handler } = setup(new FakeRoutesClient({ leg }));
+    // series() is Mon-only; entered Tue 2026-11-24 to Sun 2026-12-20: first Mon 11-30, last Mon 12-14.
+    const entered = series({ startDate: "2026-11-24", endDate: "2026-12-20" });
+    const out = await handler(req(await student(), { series: entered }));
+    const stored = (await db.collection(COLLECTIONS.seriesDrafts).doc(out.draftId).get()).data()!;
+    assert.equal(stored["input"].startDate, "2026-11-30");
+    assert.equal(stored["input"].endDate, "2026-12-14");
+    const snapped = series({ startDate: "2026-11-30", endDate: "2026-12-14" });
+    assert.equal(out.inputHash, hashSeriesInput(snapped));
+    assert.equal(stored["inputHash"], hashSeriesInput(snapped));
   });
 
   it("a draft that is missing or someone else's gives the same not-found, before any Routes call", async () => {

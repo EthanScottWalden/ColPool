@@ -57,6 +57,7 @@ import io.github.ethanscottwalden.colpool.ui.hosting.Header
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingText
 import io.github.ethanscottwalden.colpool.ui.hosting.RequesterProfileContent
 import io.github.ethanscottwalden.colpool.ui.series.DayChip
+import io.github.ethanscottwalden.colpool.ui.series.VehicleLine
 import io.github.ethanscottwalden.colpool.ui.series.Direction
 import io.github.ethanscottwalden.colpool.ui.series.DirectionCard
 import io.github.ethanscottwalden.colpool.ui.series.Fact
@@ -148,6 +149,21 @@ private fun Avatar(text: String) {
 }
 
 @Composable
+private fun StandingPill(status: RideStanding, modifier: Modifier = Modifier) {
+    val ok = status == RideStanding.Accepted
+    val partly = status == RideStanding.Partly
+    Surface(
+        modifier, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = if (ok) MaterialTheme.colorScheme.primary else if (partly) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Text(
+            stringResource(RidingRules.standingText(status)), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge,
+            color = if (ok) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
 private fun StatusPill(status: DayStatus, modifier: Modifier = Modifier) {
     val res = LocalContext.current.resources
     val ok = status == DayStatus.Accepted
@@ -204,7 +220,7 @@ private fun RideRow(item: RideItem, state: RidingUiState, actions: RidingActions
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(RidingRules.liveDaysText(res, r), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                StatusPill(RidingRules.overall(r))
+                StandingPill(RidingRules.standing(r))
             }
             Text(item.series.pickupName, style = MaterialTheme.typography.bodyLarge)
             Text(RidingRules.summary(res, r), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -264,13 +280,13 @@ private fun Details(item: RideItem, state: RidingUiState, actions: RidingActions
     val days = RidingRules.days(r)
     val active = state.activeDay ?: days.first().first
     val activeStatus = days.firstOrNull { it.first == active }?.second ?: DayStatus.Unknown
-    val overall = RidingRules.overall(r)
+    val overall = RidingRules.standing(r)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Surface(Modifier.fillMaxWidth().testTag(RidingTags.StatusCard), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StatusPill(overall)
-                    Text(stringResource(if (overall == DayStatus.Accepted) R.string.riding_card_accepted_title else R.string.riding_card_pending_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    StandingPill(overall)
+                    Text(stringResource(RidingRules.standingTitle(overall)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 Text(RidingRules.summary(res, r), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -284,7 +300,7 @@ private fun Details(item: RideItem, state: RidingUiState, actions: RidingActions
                     Fact(R.string.riding_fact_days, RidingRules.liveDaysText(res, r), null, Modifier.weight(1f))
                     Fact(R.string.riding_fact_until, HostingText.date(s.endDate, java.time.LocalDate.parse(s.startDate).year), null, Modifier.weight(1f))
                 }
-                Text(s.vehicle, style = MaterialTheme.typography.bodyLarge)
+                VehicleLine(s.vehicle)
             }
         }
         Text(stringResource(R.string.riding_schedule), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })

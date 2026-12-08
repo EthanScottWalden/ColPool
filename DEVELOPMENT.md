@@ -153,6 +153,29 @@ Screen PRs carry images from **screenshot tests that render on the JVM**, with n
 
 Sample data in screenshot tests matches what users will see. For profile option lists (gender, year, major, interests, commute style), use the full seeded lists from `functions/src/shared/schema/options.ts`, not a short subset, so the images show the real chip wrapping. Where the Android tests keep a Kotlin copy of those lists, a test checks it against that file so the two can't drift (owner decision 2026-11-19).
 
+### Staging review map
+
+Every `dev` → `staging` PR body starts with a review map, so the owner's code review goes where the risk is (owner decision 2026-12-07). The lead drafts it from `git diff origin/staging...origin/dev`; a fresh verifier runs the review-map lens on it (`.claude/agents/verifier.md`) with only the map and the diff range; the PR goes up after PASS.
+
+```
+## Review map
+Diff: <files> files, +<added>/-<removed>. Must read ≈ <lines> lines.
+
+### Must read
+- `path/File.kt` L40–95: <what changed and the risk>. Check: <the one question to answer>.
+
+### Skim
+- `path/Screen.kt`: <what changed>. Look for: <what would be wrong>.
+
+### Skip
+- `app/src/test/snapshots/*.png` (12 files): generated screenshots; the device check covers them.
+```
+
+- **Must read, always:** `firestore.rules` and Rules tests; auth, consent and institution claim; private data (starting address, email), logs, export; anything under a `contract` Issue or its ADR; seat, request and trip-counting paths and callables; `.github/` and `.claude/` (guardrails, hooks, agents); `SPEC.md`, `INTENT.md`, `docs/POLICY.md`, `CLAUDE.md`; any verifier finding that was fixed or accepted. Plus anything else where a mistake would hurt users or data.
+- **Skim:** UI and wording changes covered by screenshots, tests that only add cases, refactors with unchanged tests, docs other than the ones above.
+- **Skip:** generated or mechanical changes: screenshot images, lockfiles, pure renames or formatting, retrospectives.
+- Each Must read entry names the lines and one concrete question to answer. Group a long run of similar files as one entry. Order Must read by risk, highest first.
+
 ### Dependencies
 
 Each setup Issue (#11, #12, #54) settles its whole library list as part of its setup decision: the architect proposes the list, the owner approves it once, and it's recorded in that Issue's ADR. Adding a library outside an approved list later is L2 (owner decision 2026-11-11).
@@ -247,6 +270,8 @@ Configured in `.claude/settings.json`. It applies to the main session and every 
 **What runs outside the sandbox** (`sandbox.excludedCommands`): only the GitHub script `node .claude/hooks/github.mjs` and the `next-issue` script. They are the only commands that can use the token. Both live in folders sandboxed commands can't write, and both call `/usr/bin/gh` and `/usr/bin/git` without a shell and with a minimal environment (`PATH`, `HOME`, `LANG`), so nothing from the Claude Code process, such as tokens, `TMPDIR` or `NODE_OPTIONS`, reaches them.
 
 **Branching in the sandbox:** `.claude/` and `.git/config` are read-only, so a checkout that must rewrite `.claude/` files (for example switching to a stale local `dev`) stops halfway and leaves a mixed tree. Fetch, then branch straight from the remote: `git fetch origin` and `git checkout -b feature/<n>-<slug> origin/dev`. Never check out local `dev`. If a checkout does stop halfway, don't force it from the sandbox: ask the owner to run `git checkout -f -B <branch> origin/dev` (2026-11-25 lesson).
+
+**Editing `.claude/` files (2026-12-07 lesson):** an edit to `.claude/` in the main checkout can leave a read-only file that blocks git merges and branch switches until the owner fixes it. Do `.claude/` edits last, or in their own short-lived branch, and switch away only after that branch has merged. **Listing merge conflicts:** use the full output (`git diff --name-only --diff-filter=U`), never `tail` or `head`, and never present a truncated list as complete.
 
 **The GitHub script** (`.claude/hooks/github.mjs`) is the only way agents reach GitHub. Run it with no operation for the full list.
 - **Reads (any agent):** `auth-status`, `issue-view`, `issue-list`, `pr-view`, `pr-list`, `pr-checks`, `pr-diff`, `api-get` (paths under `repos/EthanScottWalden/ColPool/` or `users/EthanScottWalden/`).
