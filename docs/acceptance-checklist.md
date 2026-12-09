@@ -4,7 +4,7 @@ Maps every pass/fail sentence in [SPEC.md §3](../SPEC.md#3-user-stories--accept
 
 ## Summary
 
-**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 87 Pass (automated), 9 Needs device check, 4 Gap, 0 failing tests.
+**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 88 Pass (automated), 9 Needs device check, 3 Gap, 0 failing tests.
 
 **Run:** 2026-12-08 on branch `feature/48-acceptance-checklist`, base commit `3afa045` (docs-only changes on top), WSL2 sandbox.
 
@@ -48,7 +48,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | 01.1 | Sign-up succeeds only with an `@calbaptist.edu` email, a password, first and last name and agreement to the consent statement (RC-02, RC-06, RC-30) | F:functions/signUp.test.ts (email, password, names, consent blocks; "success: Auth user and three docs..."); A:auth/SignUpFormTest emailMustBeCbuDomain, passwordNeedsEightCharactersAndIsNotTrimmed, namesUpTo30CharactersAfterTrim; A:auth/AuthViewModelTest signUpNormalizesThenSignsIn; S:auth_sign_up_errors | Pass (automated) |
 | 01.2 | Sign-up cannot be completed without agreeing (RC-06) | F:functions/signUp.test.ts "consent" block, "induced failure ... no docs remain"; F:rules/institution-and-no-consent.test.ts "account with neither consent record nor claim"; A:auth/AuthViewModelTest signUpWithoutConsentIsBlockedAndShowsError, signInThenNoConsentClearsPasswordKeepsEmail; A:session/SessionViewModelTest noConsentSignsOutWithNotice; S:auth_no_consent | Pass (automated) |
 | 01.3 | Sign-in succeeds only with a registered email and its matching password | A:auth/AuthViewModelTest signInCallsBackendThenRoutes, signInFailureShowsErrorAndDoesNotRoute, blankSignInDoesNotCallBackend; A:auth/BackendMappingTest signInErrorsMapToWrongEmailOrPassword. The credential check itself is Firebase Auth; the app tests use a fake backend. | Needs device check |
-| 01.4 | Institution accounts cannot be created through sign-up (RC-07) | F:scripts/create-institution-account.test.ts (the only path that sets the claim); F:functions/signUp.test.ts creates student docs only but never asserts that no institution claim is set | Gap |
+| 01.4 | Institution accounts cannot be created through sign-up (RC-07) | F:scripts/create-institution-account.test.ts (the only path that sets the claim); F:functions/signUp.test.ts "success: the new account has no institution claim and no other custom claims (RC-07)" | Pass (automated) |
 | 01.5 | A staff member signed in with an institution account sees only the data export (RC-07) | A:session/SessionViewModelTest staffClaimGoesToStaffWithoutReadingPrivateDetails; A:export/ExportScreenTest formShowsEmailDatesAndNothingElse; F:rules/institution-and-no-consent.test.ts (denied everything); S:staff_export | Pass (automated) |
 
 ## US-02 – Profile and Onboarding
