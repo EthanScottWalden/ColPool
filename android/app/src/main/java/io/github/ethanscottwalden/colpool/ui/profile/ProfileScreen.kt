@@ -1,5 +1,6 @@
 package io.github.ethanscottwalden.colpool.ui.profile
 
+import io.github.ethanscottwalden.colpool.ui.shell.reportsHeaderHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,7 +58,7 @@ fun ProfileContent(state: ProfileUiState, actions: ProfileActions, modifier: Mod
     Column(modifier.fillMaxSize()) {
         Text(
             stringResource(R.string.profile_title),
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().reportsHeaderHeight().statusBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
         )

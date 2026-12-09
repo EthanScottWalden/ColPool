@@ -12,6 +12,12 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.ethanscottwalden.colpool.ui.notifications.NotificationsTestData.NOW
+import io.github.ethanscottwalden.colpool.ui.profile.FakeProfileBackend
+import io.github.ethanscottwalden.colpool.ui.profile.OptionsStatus
+import io.github.ethanscottwalden.colpool.ui.profile.ProfileActions
+import io.github.ethanscottwalden.colpool.ui.profile.ProfileContent
+import io.github.ethanscottwalden.colpool.ui.profile.ProfileUiState
+import io.github.ethanscottwalden.colpool.ui.profile.SeededOptions
 import io.github.ethanscottwalden.colpool.ui.search.SearchActions
 import io.github.ethanscottwalden.colpool.ui.search.SearchContent
 import io.github.ethanscottwalden.colpool.ui.search.SearchUiState
@@ -27,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Screenshot tests of notifications. Made-up people only; the time is fixed (Nov 24, 2026, noon Pacific).
- * Goldens: app/src/test/screenshots/notifications_history.png, notifications_empty.png, notification_banner.png, notification_banner_font_2x.png, notifications_badge.png
+ * Goldens: app/src/test/screenshots/notifications_history.png, notifications_empty.png, notification_banner.png, notification_banner_font_2x.png, notification_banner_profile.png, notifications_badge.png
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -74,6 +80,20 @@ class NotificationsScreenshotTest {
     /** The same at the largest font scale: the banner still sits below the (taller) header. */
     @Config(sdk = [36], qualifiers = "w360dp-h800dp-xxhdpi", fontScale = 2.0f, application = Application::class)
     @Test fun bannerLargeFont() = shoot("notification_banner_font_2x") { BannerOverSearch() }
+
+    /** The banner over the Profile tab, which draws its own title: the banner still sits below it. */
+    @Test fun bannerOverProfile() = shoot("notification_banner_profile") {
+        val n = NotificationsTestData.note("x", NOW, title = "Day accepted", body = "Sofia Ramirez accepted your request for Thursday.")
+        ProvideHeaderInset {
+            Box(Modifier.fillMaxSize()) {
+                StudentShell(
+                    searchTab = {}, hostingTab = {}, initialTab = 4, notificationsBadge = 4,
+                    profileTab = { ProfileContent(ProfileUiState(OptionsStatus.Loaded, FakeProfileBackend.FULL, SeededOptions.ALL), ProfileActions(), it) },
+                )
+                NotificationBanner(n, onClick = {}, onClose = {}, modifier = Modifier.align(Alignment.TopCenter))
+            }
+        }
+    }
 
     /** The footer with the unread badge. */
     @Test fun badge() = shoot("notifications_badge") {

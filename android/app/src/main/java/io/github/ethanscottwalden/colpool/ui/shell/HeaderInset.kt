@@ -6,9 +6,11 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 
 /**
  * The measured height, in pixels, of the header on screen (status bar included), or 0 when none is shown. The shared `Header` reports it
@@ -17,7 +19,13 @@ import androidx.compose.runtime.setValue
 @Stable
 class HeaderInset {
     var heightPx by mutableIntStateOf(0)
-        internal set
+        private set
+    private var owner: Any? = null
+
+    internal fun report(who: Any, px: Int) { owner = who; heightPx = px }
+
+    /** Clears the height only if [who] is still the header that reported it (two headers can briefly coexist). */
+    internal fun clear(who: Any) { if (owner === who) { owner = null; heightPx = 0 } }
 }
 
 val LocalHeaderInset = compositionLocalOf<HeaderInset?> { null }
@@ -29,10 +37,14 @@ fun ProvideHeaderInset(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalHeaderInset provides inset, content = content)
 }
 
-/** Reports a header's height while it is composed; resets to 0 when it leaves. */
+/**
+ * Reports this element's measured height (from layout, never during composition) as the header height while it is composed.
+ * Put it before `statusBarsPadding()` so the status bar is included.
+ */
 @Composable
-internal fun HeaderInset?.ReportHeight(heightPx: Int) {
-    val inset = this ?: return
-    inset.heightPx = heightPx
-    DisposableEffect(inset) { onDispose { inset.heightPx = 0 } }
+fun Modifier.reportsHeaderHeight(): Modifier {
+    val inset = LocalHeaderInset.current ?: return this
+    val who = remember { Any() }
+    DisposableEffect(inset) { onDispose { inset.clear(who) } }
+    return onSizeChanged { inset.report(who, it.height) }
 }

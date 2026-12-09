@@ -26,10 +26,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.ui.layout.onSizeChanged
-import io.github.ethanscottwalden.colpool.ui.shell.LocalHeaderInset
 import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
-import io.github.ethanscottwalden.colpool.ui.shell.ReportHeight
+import io.github.ethanscottwalden.colpool.ui.shell.reportsHeaderHeight
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
@@ -42,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -163,10 +160,8 @@ fun HostedSeriesDetailsScreen(viewModel: HostingViewModel, requests: HostRequest
 @Composable
 internal fun Header(title: String, onBack: (() -> Unit)? = null, backTag: String = HostingTags.Back) {
     val backCd = stringResource(R.string.series_back)
-    var heightPx by remember { mutableIntStateOf(0) }
-    LocalHeaderInset.current.ReportHeight(heightPx)
     Row(
-        Modifier.fillMaxWidth().onSizeChanged { heightPx = it.height }.background(MaterialTheme.colorScheme.primary).statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().reportsHeaderHeight().background(MaterialTheme.colorScheme.primary).statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
