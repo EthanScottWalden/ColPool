@@ -309,8 +309,8 @@
     <string name="host_bulk_decline_cd">Decline all %1$d pending days for %2$s</string>
     <string name="host_bulk_accept_title">Accept %1$s for all %2$d days?</string>
     <string name="host_bulk_decline_title">Decline %1$s for all %2$d days?</string>
-    <string name="host_bulk_accept_body">%1$s will be accepted for %2$s, one day at a time, Monday first. Each day gets its own seat check, so a day that is full or can’t be accepted is skipped and the rest still go through. %3$s is notified once for each day.</string>
-    <string name="host_bulk_decline_body">%1$s will be declined for %2$s, and can’t request those days again. %3$s is notified once for each day.</string>
+    <string name="host_bulk_accept_body">%1$s will be accepted for %2$s. Any day that’s full or can’t be accepted is skipped.</string>
+    <string name="host_bulk_decline_body">%1$s will be declined for %2$s and can’t request those days again.</string>
     <string name="host_bulk_accept_confirm">Accept all %1$d days</string>
     <string name="host_bulk_decline_confirm">Decline all %1$d days</string>
     <string name="host_bulk_keep">Keep requests</string>
