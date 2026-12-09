@@ -11,6 +11,7 @@ import io.github.ethanscottwalden.colpool.ui.search.DayState
 import io.github.ethanscottwalden.colpool.ui.search.MatchPreferences
 import io.github.ethanscottwalden.colpool.ui.search.SearchRules
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import java.time.Instant
 
 /** One optional host-card field that is filled in. Nothing is built for an empty one, so no "Not provided" ever shows. */
@@ -49,6 +50,9 @@ object DetailsRules {
         chips(R.string.profile_traits, p.traits, o.traits, prefs.traits)?.let { add(it) }
         p.aboutMe?.trim()?.ifEmpty { null }?.let { add(HostField.Text(R.string.profile_about_me, it)) }
     }
+
+    /** "Junior · Nursing" from a profile's year and major, or null when neither is set. */
+    fun subtitle(p: HostProfile, o: ProfileOptions): String? = PersonText.subtitle(label(o.years, p.year), label(o.majors, p.major))
 
     private fun chips(@StringRes title: Int, ids: List<String>, list: List<OptionItem>, wanted: Set<String>): HostField.Chips? {
         val shown = ids.mapNotNull { id -> label(list, id)?.let { id to it } }

@@ -9,7 +9,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.TextStyle
+import io.github.ethanscottwalden.colpool.ui.shell.PersonAvatar
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -202,23 +209,30 @@ private fun dayText(st: DayState, open: Int): String = when (st) {
 
 @Composable
 private fun HostCard(state: DetailsUiState) {
-    val fields = state.profile?.let { DetailsRules.hostFields(it, state.options, state.prefs) }.orEmpty()
-    val name = state.profile?.let { "${it.firstName} ${it.lastName}" } ?: state.firstNameHint ?: stringResource(R.string.details_host_unknown)
-    ProfileCard(name, fields, Modifier.testTag(DetailsTags.HostCard))
+    val p = state.profile
+    val fields = p?.let { DetailsRules.hostFields(it, state.options, state.prefs) }.orEmpty()
+    val name = p?.let { "${it.firstName} ${it.lastName}" } ?: state.firstNameHint ?: stringResource(R.string.details_host_unknown)
+    val initials = if (p != null) PersonText.initials(p.firstName, p.lastName) else PersonText.initials(state.firstNameHint, null)
+    ProfileCard(name, fields, Modifier.testTag(DetailsTags.HostCard), initials = initials, subtitle = p?.let { DetailsRules.subtitle(it, state.options) })
 }
 
-/** A person's card: the name, then only the optional fields that are filled in. Shared by the host card and the requester profile. */
+/**
+ * A person's card: the avatar, name and "Year · Major" line, then only the optional fields that are filled in (short ones as tiles, two to a row).
+ * Shared by the host card and the requester profile.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfileCard(name: String, fields: List<HostField>, modifier: Modifier = Modifier) {
+fun ProfileCard(name: String, fields: List<HostField>, modifier: Modifier = Modifier, initials: String = PersonText.initials(name, null), subtitle: String? = null) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PersonHeader(name, initials, subtitle)
+            val tiles = fields.filterIsInstance<HostField.Text>().filter { it.label != R.string.profile_about_me }
+            DetailTiles(tiles)
             fields.forEach { f ->
                 when (f) {
-                    is HostField.Text -> Column {
+                    is HostField.Text -> if (f.label == R.string.profile_about_me) Column {
                         Text(stringResource(f.label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (f.matched) MatchedValue(f.value) else Text(f.value, style = MaterialTheme.typography.bodyLarge)
+                        Text(f.value, style = MaterialTheme.typography.bodyLarge)
                     }
                     is HostField.Chips -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(stringResource(f.label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -232,6 +246,48 @@ fun ProfileCard(name: String, fields: List<HostField>, modifier: Modifier = Modi
                     }
                 }
             }
+        }
+    }
+}
+
+/** The avatar beside a name with an optional "Year · Major" line. The avatar is decorative. */
+@Composable
+fun PersonHeader(name: String, initials: String, subtitle: String?, nameStyle: TextStyle = MaterialTheme.typography.headlineSmall, nameModifier: Modifier = Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PersonAvatar(initials, size = 56.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, nameModifier, style = nameStyle, fontWeight = FontWeight.Bold)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** Short fields (year, major, gender, age) as tiles, two to a row. A matched value is filled, ticked and announced (not by color alone). */
+@Composable
+fun DetailTiles(fields: List<HostField.Text>) {
+    if (fields.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        fields.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { DetailTile(it, Modifier.weight(1f).fillMaxHeight()) }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailTile(f: HostField.Text, modifier: Modifier = Modifier) {
+    val cd = stringResource(R.string.match_highlight_cd)
+    Surface(
+        modifier = if (f.matched) modifier.semantics(mergeDescendants = true) { stateDescription = cd } else modifier,
+        shape = RoundedCornerShape(12.dp),
+        border = if (f.matched) BorderStroke(2.dp, MaterialTheme.colorScheme.outline) else null,
+        color = if (f.matched) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(stringResource(f.label), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (f.matched) "\u2713 ${f.value}" else f.value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

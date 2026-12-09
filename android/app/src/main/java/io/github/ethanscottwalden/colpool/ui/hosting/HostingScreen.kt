@@ -26,7 +26,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import io.github.ethanscottwalden.colpool.ui.shell.EmptyState
 import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
+import io.github.ethanscottwalden.colpool.ui.shell.PersonAvatar
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import io.github.ethanscottwalden.colpool.ui.shell.reportsHeaderHeight
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
@@ -208,10 +211,7 @@ fun HostingListContent(state: HostingUiState, actions: HostingActions, modifier:
 
 @Composable
 private fun EmptyState() {
-    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag(HostingTags.Empty), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.hosting_empty_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.hosting_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
+    EmptyState(NavIcons.Hosting, stringResource(R.string.hosting_empty_title), stringResource(R.string.hosting_empty_body), HostingTags.Empty)
 }
 
 @Composable
@@ -392,17 +392,17 @@ private fun RiderRow(r: RosterRider, w: SeriesWeekday, requests: HostRequestsUiS
     val res = LocalContext.current.resources
     val profile = requests.names[r.riderId]
     val name = HostActionRules.displayName(profile) ?: stringResource(R.string.requests_unknown_rider)
-    val initials = if (profile == null) "?" else name.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
+    val initials = PersonText.initials(profile?.firstName, profile?.lastName)
+    val subtitle = profile?.let { PersonText.subtitle(PersonText.label(requests.options.years, it.year), PersonText.label(requests.options.majors, it.major)) }
     val dayShort = stringResource(w.shortName)
     val removeCd = stringResource(R.string.host_remove_cd, name, stringResource(w.fullName))
     val profileCd = stringResource(R.string.requests_profile_cd, name)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Surface(Modifier.size(40.dp).clearAndSetSemantics {}, shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
-            }
+            PersonAvatar(initials)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium)
                 Text(HostActionRules.ridesText(res, r.ridesDays), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             OutlinedButton(
@@ -427,7 +427,7 @@ private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostReques
     val days = HostRequestRules.rowDays(res, r)
     val cd = stringResource(R.string.requests_profile_cd, name)
     // An unreadable profile has no real name: show a neutral glyph, not initials of "A rider".
-    val initials = if (names[r.riderId] == null) "?" else name.split(" ").filter { it.isNotEmpty() }.take(2).joinToString("") { it.first().uppercase() }
+    val initials = PersonText.initials(names[r.riderId]?.firstName, names[r.riderId]?.lastName)
     // The card is not a tap target: the Profile button is the one action, so TalkBack finds it once.
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -435,9 +435,7 @@ private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostReques
     ) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Surface(Modifier.size(40.dp).clearAndSetSemantics {}, shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                    Box(contentAlignment = Alignment.Center) { Text(initials, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
-                }
+                PersonAvatar(initials)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(days, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
