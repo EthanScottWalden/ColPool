@@ -127,6 +127,11 @@ object SeriesDates {
         return "%02d/%02d/%04d".format(d.monthValue, d.dayOfMonth, d.year)
     }
 
+    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    /** `Dec 2` from an ISO date: short enough for a tile (the Review tile shows no year, Q-08). */
+    fun short(iso: String): String = LocalDate.parse(iso).let { "${MONTHS[it.monthValue - 1]} ${it.dayOfMonth}" }
+
     /** The date a Material date picker returns (UTC midnight millis) as an ISO date. */
     fun fromPickerMillis(utcMillis: Long): String = Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate().toString()
 

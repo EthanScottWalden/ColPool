@@ -121,11 +121,8 @@
     <string name="export_generating">Generating…</string>
     <string name="export_scheduled">Scheduled</string>
     <string name="export_tile_rider_trips">Rider trips</string>
-    <string name="export_tile_rider_trips_sub">round trips</string>
-    <string name="export_tile_passenger_miles">Passenger mi</string>
-    <string name="export_tile_passenger_miles_sub">rider rows</string>
-    <string name="export_tile_vehicle_miles">Vehicle mi</string>
-    <string name="export_tile_vehicle_miles_sub">host rows</string>
+    <string name="export_tile_passenger_miles">Passenger miles</string>
+    <string name="export_tile_vehicle_miles">Vehicle miles</string>
     <plurals name="export_rows">
         <item quantity="one">%d row</item>
         <item quantity="other">%d rows</item>
@@ -137,7 +134,8 @@
     <string name="export_counts">%1$s, %2$s.</string>
     <string name="export_note">Passenger miles (riders) and vehicle miles (hosts\' cars) are listed separately, so don\'t add them together. These are scheduled trips, not verified ones.</string>
     <string name="export_empty">No scheduled trips in this range.</string>
-    <string name="export_share">Share %1$s</string>
+    <string name="export_share">Share CSV</string>
+    <string name="export_share_cd">Share CSV file %1$s</string>
     <string name="export_error_range">The From date must be on or before the To date.</string>
     <string name="export_error_date_invalid">Those dates aren\'t valid. Choose the From and To dates again.</string>
     <string name="export_error_future">The To date can\'t be after today. Choose today or an earlier date.</string>
@@ -170,7 +168,6 @@
     <string name="series_weekdays">Weekdays you drive</string>
     <string name="series_weekdays_hint">Tap a day to turn it on or off. A day you turn off is kept, but isn\'t posted.</string>
     <string name="series_edit_days_title">Edit a day\'s plan</string>
-    <string name="series_edit_day_verb">Edit</string>
     <string name="series_edit_day_cd">Edit %1$s plan</string>
     <string name="series_stop_time_title">Time at this stop</string>
     <string name="series_stop_add_confirm">Add stop</string>
@@ -211,7 +208,7 @@
     <string name="review_price_value">$%1$d</string>
     <string name="review_price_sub">per round trip</string>
     <string name="review_dates">Dates</string>
-    <string name="review_dates_value">%1$s to %2$s</string>
+    <string name="review_dates_value">%1$s – %2$s</string>
     <string name="review_riders">Riders</string>
     <string name="review_riders_value">%1$d max</string>
     <string name="review_riders_sub">per day</string>
@@ -244,7 +241,7 @@
     <string name="hosting_title">Hosting</string>
     <string name="hosting_heading">Series you’re hosting</string>
     <string name="hosting_empty_title">You’re not hosting a series</string>
-    <string name="hosting_empty_body">Drive to campus regularly? Post your schedule and split the gas money with nearby students.</string>
+    <string name="hosting_empty_body">Drive to campus regularly? Post your schedule and offer rides to nearby students.</string>
     <string name="hosting_loading">Loading your series…</string>
     <string name="hosting_load_failed">Couldn’t load your series. Check your connection and try again.</string>
     <string name="hosting_retry">Try again</string>
@@ -332,7 +329,7 @@
     <string name="requests_profile">Profile</string>
     <string name="requests_profile_cd">View %1$s’s profile</string>
     <string name="requests_load_failed">Couldn’t load requests. They update when your connection is back.</string>
-    <string name="requester_title">Requester</string>
+    <string name="requester_title">Profile</string>
     <string name="requester_unavailable">This profile is no longer available.</string>
     <string name="requester_loading">Loading profile…</string>
     <plurals name="hosting_tab_badge_cd">
@@ -504,6 +501,8 @@
     <string name="riding_card_accepted_title">You’re in!</string>
     <string name="riding_card_partly_title">Some days accepted</string>
     <string name="riding_card_pending_title">Waiting for the host</string>
+    <string name="riding_next_step">You’re in! Meet %1$s at the pickup spot.</string>
+    <string name="riding_next_step_unknown">You’re in! Meet your host at the pickup spot.</string>
     <string name="riding_fact_days">Your days</string>
     <string name="riding_fact_until">Until</string>
     <string name="riding_schedule">Your schedule</string>

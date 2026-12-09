@@ -53,6 +53,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -436,7 +442,7 @@ private fun ErrorsAt(state: CreateSeriesUiState, path: String) {
 private fun PickerButton(text: String?, placeholder: String, isError: Boolean, onClick: () -> Unit, tag: String) {
     OutlinedButton(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag),
         border = BorderStroke(if (isError) 2.dp else 1.dp, if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline),
     ) {
         Text(
@@ -538,11 +544,23 @@ internal fun DayChip(
     role: Role? = null,
     /** Lines allowed for [sub]; more than one lets a longer word such as "no trips left" wrap. */
     subMaxLines: Int = 1,
+    /** Details screens: a day that can't be picked gets a dashed border, an open one a solid dark border, so state isn't colour alone (P-03). */
+    markAvailability: Boolean = false,
 ) {
+    val outline = MaterialTheme.colorScheme.outline
+    val dashed = markAvailability && !enabled && !selected
+    val dashedMod = if (dashed) Modifier.drawWithContent {
+        drawContent()
+        val w = 1.5.dp.toPx()
+        drawRoundRect(
+            color = outline, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(8.dp.toPx()),
+            style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))),
+        )
+    } else Modifier
     Surface(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.semantics {
+        modifier = modifier.then(dashedMod).semantics {
             if (role != null) this.role = role
             if (role == Role.Tab) this.selected = selected
             if (role == Role.Checkbox) toggleableState = if (selected) ToggleableState.On else ToggleableState.Off
@@ -550,7 +568,7 @@ internal fun DayChip(
         shape = RoundedCornerShape(8.dp),
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
         contentColor = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.surfaceVariant),
+        border = if (dashed) null else BorderStroke(if (markAvailability && enabled && !selected) 1.5.dp else 1.dp, if (selected || (markAvailability && enabled)) outline else MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge)
@@ -562,14 +580,13 @@ internal fun DayChip(
 
 
 /**
- * Opens one day's plan. Deliberately unlike [DayChip]: a pill outline button worded "Edit", never filled with the
+ * Opens one day's plan (under the "Edit a day's plan" heading, so the buttons don't repeat "Edit"). Deliberately unlike [DayChip]: a pill outline button, never filled with the
  * primary colour that marks a chosen day. Unselected days are disabled (their setup is kept but hidden). 48dp minimum.
  */
 @Composable
 private fun EditDayButton(day: SeriesWeekday, active: Boolean, enabled: Boolean, status: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.series_edit_day_verb), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false)
             Text(stringResource(day.shortName), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
             if (status != null) Text(status, style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false)
         }

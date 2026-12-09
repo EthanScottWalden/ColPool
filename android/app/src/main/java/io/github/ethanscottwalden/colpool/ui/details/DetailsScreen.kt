@@ -193,7 +193,7 @@ private fun DayTabs(state: DetailsUiState, s: HostedSeries, active: SeriesWeekda
                 selected = used && w == active, enabled = used, onClick = { onSelect(w) },
                 title = stringResource(w.shortName), sub = sub, subMaxLines = 2,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(DetailsTags.tab(w)).semantics { contentDescription = if (used) cd else offCd },
-                role = Role.Tab,
+                role = Role.Tab, markAvailability = true,
             )
         }
     }
@@ -343,7 +343,7 @@ private fun Picker(state: DetailsUiState, s: HostedSeries, actions: DetailsActio
                         selected = w in state.picked, enabled = w in state.selectable && !state.sending, onClick = { actions.onTogglePick(w) },
                         title = stringResource(w.shortName), sub = sub, subMaxLines = 2,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(DetailsTags.pick(w)).semantics { contentDescription = cd },
-                        role = Role.Checkbox,
+                        role = Role.Checkbox, markAvailability = true,
                     )
                 }
             }

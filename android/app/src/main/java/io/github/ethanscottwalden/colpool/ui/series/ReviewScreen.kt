@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.ui.hosting.Header
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.ui.shell.Quiet
 import io.github.ethanscottwalden.colpool.data.series.DraftLeg
 import io.github.ethanscottwalden.colpool.data.series.ReviewDraft
 
@@ -124,10 +125,10 @@ fun ReviewContent(state: ReviewUiState, actions: ReviewActions, modifier: Modifi
                     }
                     ReviewLoad.Failed -> Notice(R.string.review_load_failed, Modifier.padding(16.dp)) {
                         Button(onClick = actions.onRetryLoad, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(ReviewTags.Retry)) { Text(stringResource(R.string.review_retry)) }
-                        OutlinedButton(onClick = actions.onBack, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(ReviewTags.GoBackEdit)) { Text(stringResource(R.string.review_go_back_edit)) }
+                        OutlinedButton(onClick = actions.onBack, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(ReviewTags.GoBackEdit), colors = Quiet.colors(), border = Quiet.border()) { Text(stringResource(R.string.review_go_back_edit)) }
                     }
                     ReviewLoad.NotFound -> Notice(R.string.review_err_not_found, Modifier.padding(16.dp)) {
-                        OutlinedButton(onClick = actions.onBack, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(ReviewTags.GoBackEdit)) { Text(stringResource(R.string.review_go_back_edit)) }
+                        OutlinedButton(onClick = actions.onBack, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(ReviewTags.GoBackEdit), colors = Quiet.colors(), border = Quiet.border()) { Text(stringResource(R.string.review_go_back_edit)) }
                     }
                     ReviewLoad.Loaded -> if (state.draft != null) Loaded(state, state.draft, actions)
                 }
@@ -182,6 +183,7 @@ private fun Loaded(state: ReviewUiState, draft: ReviewDraft, actions: ReviewActi
             OutlinedButton(
                 onClick = actions.onBack, enabled = !busy,
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(ReviewTags.GoBackEdit),
+                colors = Quiet.colors(), border = Quiet.border(!busy),
             ) { Text(stringResource(R.string.review_go_back_edit)) }
             Button(
                 onClick = actions.onPost, enabled = !busy && !locked,
@@ -209,7 +211,7 @@ private fun SummaryCard(draft: ReviewDraft) {
             Text(draft.pickupName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Fact(R.string.review_price, stringResource(R.string.review_price_value, draft.priceDollars), stringResource(R.string.review_price_sub), Modifier.weight(1f))
-                Fact(R.string.review_dates, stringResource(R.string.review_dates_value, SeriesDates.display(draft.startDate), SeriesDates.display(draft.endDate)), null, Modifier.weight(1.3f))
+                Fact(R.string.review_dates, stringResource(R.string.review_dates_value, SeriesDates.short(draft.startDate), SeriesDates.short(draft.endDate)), null, Modifier.weight(1.3f))
                 Fact(R.string.review_riders, stringResource(R.string.review_riders_value, draft.maxRiders), stringResource(R.string.review_riders_sub), Modifier.weight(1f))
             }
             VehicleLine(draft.vehicle)
@@ -370,7 +372,7 @@ private fun ConfirmSheet(posting: Boolean, actions: ReviewActions) {
                 Button(onClick = actions.onConfirmPost, enabled = !posting, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ReviewTags.SheetPost)) {
                     Text(stringResource(if (posting) R.string.review_posting else R.string.review_post))
                 }
-                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !posting, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ReviewTags.SheetBack)) {
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !posting, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ReviewTags.SheetBack), colors = Quiet.colors(), border = Quiet.border(!posting)) {
                     Text(stringResource(R.string.review_confirm_go_back))
                 }
             }
