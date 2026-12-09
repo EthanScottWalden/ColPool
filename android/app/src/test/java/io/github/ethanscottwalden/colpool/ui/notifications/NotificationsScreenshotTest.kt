@@ -15,6 +15,7 @@ import io.github.ethanscottwalden.colpool.ui.notifications.NotificationsTestData
 import io.github.ethanscottwalden.colpool.ui.search.SearchActions
 import io.github.ethanscottwalden.colpool.ui.search.SearchContent
 import io.github.ethanscottwalden.colpool.ui.search.SearchUiState
+import io.github.ethanscottwalden.colpool.ui.shell.ProvideHeaderInset
 import io.github.ethanscottwalden.colpool.ui.shell.StudentShell
 import io.github.ethanscottwalden.colpool.ui.theme.ColPoolTheme
 import org.junit.Rule
@@ -26,7 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Screenshot tests of notifications. Made-up people only; the time is fixed (Nov 24, 2026, noon Pacific).
- * Goldens: app/src/test/screenshots/notifications_history.png, notifications_empty.png, notification_banner.png, notifications_badge.png
+ * Goldens: app/src/test/screenshots/notifications_history.png, notifications_empty.png, notification_banner.png, notification_banner_font_2x.png, notifications_badge.png
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -53,17 +54,26 @@ class NotificationsScreenshotTest {
 
     @Test fun empty() = shoot("notifications_empty") { NotificationsContent(NotificationsUiState(loaded = true), onRetry = {}, nowMillis = NOW) }
 
-    /** The banner over the Search tab, with the unread badge behind it. */
-    @Test fun banner() = shoot("notification_banner") {
+    @Composable
+    private fun BannerOverSearch() {
         val n = NotificationsTestData.note("x", NOW, title = "Day accepted", body = "Sofia Ramirez accepted your request for Thursday.")
-        Box(Modifier.fillMaxSize()) {
-            StudentShell(
-                searchTab = { SearchContent(SearchUiState(currentYear = 2026), SearchActions(), it) }, profileTab = {}, hostingTab = {},
-                notificationsBadge = 4,
-            )
-            NotificationBanner(n, onClick = {}, onClose = {}, modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp)) // stands in for the status bar
+        ProvideHeaderInset {
+            Box(Modifier.fillMaxSize()) {
+                StudentShell(
+                    searchTab = { SearchContent(SearchUiState(currentYear = 2026), SearchActions(), it) }, profileTab = {}, hostingTab = {},
+                    notificationsBadge = 4,
+                )
+                NotificationBanner(n, onClick = {}, onClose = {}, modifier = Modifier.align(Alignment.TopCenter))
+            }
         }
     }
+
+    /** The banner over the Search tab, with the unread badge behind it. */
+    @Test fun banner() = shoot("notification_banner") { BannerOverSearch() }
+
+    /** The same at the largest font scale: the banner still sits below the (taller) header. */
+    @Config(sdk = [36], qualifiers = "w360dp-h800dp-xxhdpi", fontScale = 2.0f, application = Application::class)
+    @Test fun bannerLargeFont() = shoot("notification_banner_font_2x") { BannerOverSearch() }
 
     /** The footer with the unread badge. */
     @Test fun badge() = shoot("notifications_badge") {

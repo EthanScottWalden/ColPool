@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import io.github.ethanscottwalden.colpool.ui.shell.LocalHeaderInset
 import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.R
@@ -59,9 +61,6 @@ object NotificationTags {
     const val Banner = "notification_banner"
     const val BannerClose = "notification_banner_close"
 }
-
-/** Space under the status bar that keeps the banner below the shared header (about 68dp tall), so it never covers the header title. */
-private val BANNER_TOP_OFFSET = 68.dp
 
 /** How long the banner stays up (US-16: "a few seconds"; the value is provisional). */
 const val BANNER_MILLIS = 5_000L
@@ -156,11 +155,14 @@ fun NotificationBannerHost(viewModel: NotificationsViewModel, onOpen: () -> Unit
 @Composable
 fun NotificationBanner(n: AppNotification, onClick: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
     val closeCd = stringResource(R.string.notifications_banner_close)
-    val bellCd = stringResource(R.string.notifications_banner_icon_cd)
+    // The banner row merges its descendants under one description, so the bell is decorative.
+    val headerPx = LocalHeaderInset.current?.heightPx ?: 0
+    val topOffset = with(LocalDensity.current) { headerPx.toDp() }
     val ink = MaterialTheme.colorScheme.onBackground
     val cd = stringResource(R.string.notifications_banner_cd, n.title, n.body)
     Row(
-        modifier.statusBarsPadding().padding(top = BANNER_TOP_OFFSET).padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().testTag(NotificationTags.Banner)
+        // Below the measured header (which already covers the status bar); with no header on screen, below the status bar.
+        modifier.then(if (headerPx > 0) Modifier.padding(top = topOffset) else Modifier.statusBarsPadding()).padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().testTag(NotificationTags.Banner)
             .semantics { liveRegion = LiveRegionMode.Polite }
             .clip(RoundedCornerShape(24.dp)).background(ink),
         verticalAlignment = Alignment.CenterVertically,
@@ -172,7 +174,7 @@ fun NotificationBanner(n: AppNotification, onClick: () -> Unit, onClose: () -> U
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                Icon(NavIcons.Notifications, contentDescription = bellCd, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
+                Icon(NavIcons.Notifications, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(24.dp))
             }
             Column(Modifier.weight(1f)) {
                 Text(n.title, color = MaterialTheme.colorScheme.background, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

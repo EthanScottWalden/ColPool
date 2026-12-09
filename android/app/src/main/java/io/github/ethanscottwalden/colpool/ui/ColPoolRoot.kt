@@ -26,6 +26,7 @@ import io.github.ethanscottwalden.colpool.ui.hosting.RequesterProfileScreen
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingTab
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingViewModel
 import io.github.ethanscottwalden.colpool.ui.notifications.NotificationBannerHost
+import io.github.ethanscottwalden.colpool.ui.shell.ProvideHeaderInset
 import io.github.ethanscottwalden.colpool.ui.notifications.NotificationsTab
 import io.github.ethanscottwalden.colpool.ui.notifications.NotificationsViewModel
 import io.github.ethanscottwalden.colpool.ui.onboarding.OnboardingScreen
@@ -125,6 +126,7 @@ fun ColPoolRoot(
     // Opening the Notifications tab clears the badge and marks records read; leaving it ends the visit.
     LaunchedEffect(shellShowing, shellTab) { if (shellShowing && shellTab == NOTIFICATIONS_TAB) notifications.openTab() else notifications.closeTab() }
 
+    ProvideHeaderInset {
     Box(Modifier.fillMaxSize()) {
     when (val s = state) {
         SessionState.Resolving -> LoadingScreen()
@@ -187,6 +189,7 @@ fun ColPoolRoot(
         },
         modifier = Modifier.align(Alignment.TopCenter),
     )
+    }
     }
 }
 

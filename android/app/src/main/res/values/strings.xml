@@ -347,7 +347,6 @@
     <string name="notifications_retry">Try again</string>
     <string name="notifications_loading">Loading notifications…</string>
     <string name="notifications_new_tag">New</string>
-    <string name="notifications_banner_icon_cd">Notification</string>
     <string name="notifications_banner_close">Close notification</string>
     <string name="notifications_banner_cd">%1$s. %2$s. Opens your notifications.</string>
     <plurals name="notifications_tab_badge_cd">
