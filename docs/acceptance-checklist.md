@@ -4,7 +4,7 @@ Maps every pass/fail sentence in [SPEC.md §3](../SPEC.md#3-user-stories--accept
 
 ## Summary
 
-**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 87 Pass (automated), 9 Needs device check, 4 Gap, 0 failing tests.
+**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 90 Pass (automated), 9 Needs device check, 1 Gap, 0 failing tests.
 
 **Run:** 2026-12-08 on branch `feature/48-acceptance-checklist`, base commit `3afa045` (docs-only changes on top), WSL2 sandbox.
 
@@ -21,7 +21,7 @@ Not run here: `npm run test:e2e` (blocked in the agent sandbox), device checks, 
 **Gaps (proposed defect Issues, linked to #53):**
 
 - **G1 (row 01.4):** "Add a test that sign-up never sets the institution claim" (no assertion in `signUp.test.ts`; the claim is only set by the developer script, which is tested).
-- **G2 (rows 05.2, 06.2, 09.5):** "Add tests that the Hosting and Search queries leave out cancelled series and series past their end date" (the `status == active` queries in `FirebaseSearchBackend` have no test; the stored state they rely on is tested in `closeSeries`, `cancelSeries` and `endSeries`, and a cancelled series has no open weekday, so Search already leaves it out indirectly. Low impact).
+- **G2 (rows 05.2, 06.2, 09.5), closed by #232:** "Add tests that the Hosting and Search queries leave out cancelled series and series past their end date" (the `status == active` queries in `FirebaseSearchBackend` have no test; the stored state they rely on is tested in `closeSeries`, `cancelSeries` and `endSeries`, and a cancelled series has no open weekday, so Search already leaves it out indirectly. Low impact).
 
 Known-limitations list: [known-limitations.md](known-limitations.md).
 
@@ -99,7 +99,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | # | Pass/fail sentence | Evidence | Result |
 |---|---|---|---|
 | 05.1 | The host sees every series they host that is not cancelled and not past its end date, with the full schedule and, per weekday, the accepted riders and the open seats | A:hosting/HostingViewModelTest loadsCampusNamesAndShowsTheSeries, liveUpdatesReplaceTheList, openingSelectsTheFirstDayAndDaysSwitch; A:hosting/HostedSeriesParserTest; A:hosting/HostActionsTest ridersAreOrderedByAcceptanceThenNameAndShowTheirAcceptedDays, rostersAreListenedToPerAcceptedWeekdayAndNamesAreRead; F:rules/rosters.test.ts (host reads rosters); S:hosting_list, hosted_series_details, host_actions_riders | Pass (automated) |
-| 05.2 | A cancelled series disappears from the host's list | A:hosting/HostingViewModelTest aSeriesThatDisappearsClosesItsDetails; F:functions/closeSeries.test.ts "one transaction: the full cancelled state". The client's Firestore filter on status is not itself tested (see Gap G2). | Gap |
+| 05.2 | A cancelled series disappears from the host's list | A:hosting/HostingViewModelTest aSeriesThatDisappearsClosesItsDetails; F:functions/closeSeries.test.ts "one transaction: the full cancelled state". F:rules/series-list-queries.test.ts "the host's Hosting list returns only the active series, not the cancelled or the ended one". | Pass (automated) |
 | 05.3 | Series whose end date has passed no longer appear (RC-17) | A:hosting/HostingViewModelTest pastEndDateIsHidden; A:hosting/HostingTextTest endedSeriesAreHiddenAndTodayStillShows, pacificDateAcrossTheFallBackDaylightSaving, pacificDateAcrossTheSpringForwardDaylightSaving; F:functions/endSeries.test.ts | Pass (automated) |
 
 ## US-06 – Cancel a Ride Series
@@ -107,7 +107,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | # | Pass/fail sentence | Evidence | Result |
 |---|---|---|---|
 | 06.1 | Cancelling requires confirmation | A:hosting/HostActionsTest cancelSeriesAsksFirstThenCallsAndGoesBack, cancelSeriesIsBusyAndIgnoresADoubleTap; S:host_cancel_series_sheet | Pass (automated) |
-| 06.2 | A cancelled series disappears from search and from the host's and riders' lists (RC-17) | F:functions/closeSeries.test.ts "one transaction: the full cancelled state" (status cancelled, open weekdays emptied); F:functions/cancelSeries.test.ts "the host cancels..."; A:hosting/HostingViewModelTest aSeriesThatDisappearsClosesItsDetails; A:riding/RidingRulesTest listsOnlyActiveSeriesWithALiveDay. No test runs the search query against a cancelled series (Gap G2). | Gap |
+| 06.2 | A cancelled series disappears from search and from the host's and riders' lists (RC-17) | F:functions/closeSeries.test.ts "one transaction: the full cancelled state" (status cancelled, open weekdays emptied); F:functions/cancelSeries.test.ts "the host cancels..."; A:hosting/HostingViewModelTest aSeriesThatDisappearsClosesItsDetails; A:riding/RidingRulesTest listsOnlyActiveSeriesWithALiveDay. F:rules/series-list-queries.test.ts "search returns only the active series, not the cancelled or the ended one". | Pass (automated) |
 | 06.3 | All of its remaining trips end and its pending weekdays become declined | F:functions/closeSeries.test.ts (full cancelled state: pending days declined, accepted days stay accepted); F:functions/cancelSeries.test.ts; F:shared/close-plan.test.ts | Pass (automated) |
 | 06.4 | Every rider with a pending or accepted request gets one cancellation notification, not one per weekday; none to the host | F:functions/cancelSeries.test.ts "the host cancels: closed, one series_cancelled per rider (pending-only included), none to the host"; F:functions/closeSeries.test.ts "closing twice changes nothing the second time" | Pass (automated) |
 | 06.5 | Trips that departed before the cancellation remain in the institution export (RC-23) | F:trips/count-trips.test.ts "cancelled mid-week: Monday counts, Wednesday and later do not", "cancelled exactly at the departure still counts that trip"; F:functions/exportTrips.test.ts "a cancelled series and a rider who left partway" | Pass (automated) |
@@ -137,7 +137,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | 09.2 | Results include only series with an open seat and trips left (RC-33) on at least one selected weekday, and mark which selected weekdays are available | A:search/SearchRulesTest qualifiesOnlyWithAPickedDayThatIsOpenWithTripsLeft, aSeriesWhoseOnlyOpenDayHasNoTripsLeftIsExcluded, dayStateTable, tripsLeftComparesTheInstant, lastDepartureAcrossTheChangeStillCounts, chipsCoverTheSeriesDaysAndFirstOpenPickedDayLeads; A:search/ConflictRulesTest; S:search_results, search_conflicting_days | Pass (automated) |
 | 09.3 | Results are ordered by straight-line distance from the rider's starting address to each pickup spot, nearest first, and each shows that distance (RC-19) | A:search/SearchRulesTest haversineKnownPairs, nearestFirst, distanceIsStraightLineFromTheRidersStartToThePickupSpot, roundsToOneDecimal, tiesBreakByStartDateThenId, withoutStartingCoordinatesThereIsNoRankingOrDistance; A:search/SearchViewModelTest noStartingAddressMeansNoDistances | Pass (automated) |
 | 09.4 | Results never include the rider's own series or series already requested | A:search/SearchRulesTest ownAndAlreadyRequestedSeriesAreLeftOut; A:search/SearchViewModelTest excludesOwnAndRequested; A:search/ConflictRulesTest theStudentsOwnSeriesIsAlwaysHidden | Pass (automated) |
-| 09.5 | Results never include cancelled series or series whose end date has passed | Ended: covered through trips left (A:search/SearchRulesTest aSeriesWhoseOnlyOpenDayHasNoTripsLeftIsExcluded) and F:functions/endSeries.test.ts. Cancelled: the app asks Firestore for `status == active` (`FirebaseSearchBackend`), and no test exercises that query or the backend class (Gap G2). | Gap |
+| 09.5 | Results never include cancelled series or series whose end date has passed | Ended: covered through trips left (A:search/SearchRulesTest aSeriesWhoseOnlyOpenDayHasNoTripsLeftIsExcluded) and F:functions/endSeries.test.ts. Cancelled and ended status: F:rules/series-list-queries.test.ts "search returns only the active series, not the cancelled or the ended one" runs the `FirebaseSearchBackend` query against the emulator. | Pass (automated) |
 | 09.6 | The rider can open any result to see its full schedule and the host's profile | A:details/DetailsViewModelTest openShowsTheSeriesAndLoadsTheProfileAndLabels, unreadableProfileKeepsTheHintName; A:details/DetailsScreenTest; A:details/DetailsRulesTest hostFieldsShowOnlyFilledInFieldsInOrder; F:rules/profiles-read.test.ts "case 1: any student can read an active host's profile"; S:series_details | Pass (automated) |
 | 09.7 | Search is fast and never calls a mapping service (RC-26, RC-28, not a US sentence but part of the search check) | No Maps call in `FirebaseSearchBackend` (Firestore only); the 3-second target needs measuring | Needs device check |
 
