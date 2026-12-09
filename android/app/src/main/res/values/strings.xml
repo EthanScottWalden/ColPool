@@ -196,7 +196,7 @@
     <string name="series_add_stop_title">Add a stop</string>
     <string name="series_stop_minutes">Minutes you’ll spend at this stop</string>
     <string name="series_stop_minutes_hint">Any whole number from 0 to 120.</string>
-    <string name="series_stop_note">Stops are for you only. Riders never get on or off there. Public places are recommended.</string>
+    <string name="series_stop_note">Stops are visible to every student who searches. Avoid home or school addresses. Riders never get on or off at stops.</string>
     <string name="series_continue">Continue to review</string>
     <string name="series_checking">Checking routes…</string>
     <string name="series_errors_title">Fix these before continuing</string>

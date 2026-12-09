@@ -1,5 +1,6 @@
 package io.github.ethanscottwalden.colpool.ui.profile
 
+import io.github.ethanscottwalden.colpool.ui.shell.reportsHeaderHeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -98,7 +99,7 @@ fun EditProfileContent(state: EditProfileUiState, actions: EditProfileActions, m
         Column(Modifier.verticalScroll(rememberScrollState()).imePadding()) {
             Text(
                 stringResource(R.string.edit_profile_title),
-                Modifier.fillMaxWidth().statusBarsPadding().padding(16.dp),
+                Modifier.fillMaxWidth().reportsHeaderHeight().statusBarsPadding().padding(16.dp),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
