@@ -60,6 +60,16 @@ internal object NavIcons {
         }
     }
 
+    /** The back arrow on the yellow header: a left arrow with a long shaft, drawn heavier than the tab icons. */
+    val Back: ImageVector by lazy {
+        ImageVector.Builder("back", 24.dp, 24.dp, 24f, 24f).path(
+            stroke = SolidColor(Color.Black), strokeLineWidth = 2.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(19f, 12f); lineTo(5f, 12f)
+            moveTo(11f, 5f); lineTo(4f, 12f); lineTo(11f, 19f)
+        }.build()
+    }
+
     val Profile: ImageVector by lazy {
         icon("person") {
             circle(12f, 8f, 4f)

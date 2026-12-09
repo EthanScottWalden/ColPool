@@ -25,6 +25,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
@@ -164,7 +166,9 @@ internal fun Header(title: String, onBack: (() -> Unit)? = null, backTag: String
             onClick = onBack,
             modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(backTag).semantics { contentDescription = backCd },
             contentPadding = PaddingValues(0.dp),
-        ) { Text("‹", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge) }
+            border = BorderStroke(2.dp, MaterialTheme.colorScheme.onPrimary),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onPrimary),
+        ) { Icon(NavIcons.Back, contentDescription = null, modifier = Modifier.size(24.dp)) }
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(R.string.header_eyebrow), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.semantics { heading() })
