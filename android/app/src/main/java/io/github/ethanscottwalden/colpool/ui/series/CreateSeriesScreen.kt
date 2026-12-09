@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
@@ -512,7 +513,7 @@ private fun LegSection(state: CreateSeriesUiState, w: SeriesWeekday, dir: Direct
                         Text(stop.address.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.series_stop_summary, stop.minutes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { onEditStop(w, dir, i) }, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.changeStopTime(dir, i))) { Text(stringResource(R.string.series_stop_change_time)) }
+                    TextButton(onClick = { onEditStop(w, dir, i) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.changeStopTime(dir, i))) { Text(stringResource(R.string.series_stop_change_time)) }
                     IconButton(onClick = { actions.onRemoveStop(w, dir, i) }, modifier = Modifier.semantics { contentDescription = removeCd }) { Text("✕") }
                 }
             }
