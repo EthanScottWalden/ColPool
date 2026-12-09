@@ -530,7 +530,7 @@ private fun BulkSheet(c: BulkConfirm, requests: HostRequestsUiState, actions: Ho
         ) {
             Column(Modifier.navigationBarsPadding().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Text(stringResource(if (c.accept) R.string.host_bulk_accept_body else R.string.host_bulk_decline_body, first, days, first), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(if (c.accept) R.string.host_bulk_accept_body else R.string.host_bulk_decline_body, first, days), style = MaterialTheme.typography.bodyLarge)
                 if (requests.busy) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     Text(stringResource(R.string.host_working), style = MaterialTheme.typography.bodyMedium)
