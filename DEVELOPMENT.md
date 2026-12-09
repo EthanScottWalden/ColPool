@@ -166,16 +166,13 @@ Diff: <files> files, +<added>/-<removed>. Must read ≈ <lines> lines.
    - Lines: L40–95 (<what changed and the risk>)
    - Check: <the one question to answer>
 
-### Skim
-- `path/Screen.kt`: <what changed>. Look for: <what would be wrong>.
-
 ### Skip
-- `app/src/test/snapshots/*.png` (12 files): generated screenshots; the device check covers them.
+- `android/app/src/test/screenshots/*.png`
+- `path/Screen.kt`
 ```
 
 - **Must read, always:** `firestore.rules` and Rules tests; auth, consent and institution claim; private data (starting address, email), logs, export; anything under a `contract` Issue or its ADR; seat, request and trip-counting paths and callables; `.github/` and `.claude/` (guardrails, hooks, agents); `SPEC.md`, `INTENT.md`, `docs/POLICY.md`, `CLAUDE.md`; any verifier finding that was fixed or accepted. Plus anything else where a mistake would hurt users or data.
-- **Skim:** UI and wording changes covered by screenshots, tests that only add cases, refactors with unchanged tests, docs other than the ones above.
-- **Skip:** generated or mechanical changes: screenshot images, lockfiles, pure renames or formatting, retrospectives.
+- **Skip:** everything else. List file names only: no line numbers, reasons or Issue links. Collapse files with globs where you can (e.g. `android/app/src/test/screenshots/*.png`, `docs/agentic-retrospectives/*.md`). There is no Skim tier (owner decision 2026-12-09).
 - Each Must read entry is laid out as the file name, then a sub-bullet with the lines, then a sub-bullet with what to check (owner request 2026-12-08). Each entry names one concrete question to answer. Group a long run of similar files as one entry. Order Must read by risk, highest first.
 
 ### Dependencies
