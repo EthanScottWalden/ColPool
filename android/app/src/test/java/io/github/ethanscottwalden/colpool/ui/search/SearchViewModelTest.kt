@@ -145,4 +145,51 @@ class SearchViewModelTest {
         assertTrue(vm.state.value.picked.isEmpty())
         assertEquals(SearchLoad.Idle, vm.state.value.load)
     }
+
+    private fun withHosts() = backend.apply {
+        matchFields = mapOf(
+            "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing"),
+            "hostD" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Maya", year = "senior"),
+        )
+    }
+
+    @Test fun cardSubtitleIsYearAndMajorWhenSet() {
+        withHosts()
+        val vm = vm()
+        vm.toggle(Mon)
+        assertEquals("Junior · Nursing", vm.state.value.hostSubtitle("hostA"))
+    }
+
+    @Test fun cardSubtitleWithOneFieldMissingShowsTheOther() {
+        withHosts()
+        val vm = vm()
+        vm.toggle(Mon)
+        assertEquals("Senior", vm.state.value.hostSubtitle("hostD"))
+    }
+
+    @Test fun cardSubtitleIsNullWhenNothingIsSetOrHostUnknown() {
+        val vm = vm()
+        vm.toggle(Mon)
+        assertNull(vm.state.value.hostSubtitle("hostA"))
+        assertNull(vm.state.value.hostSubtitle("nobody"))
+    }
+
+    @Test fun cardSubtitleIsNullWhenOptionsFailedAndSearchStillWorks() {
+        withHosts()
+        backend.optionsError = RuntimeException("offline")
+        val vm = vm()
+        vm.toggle(Mon)
+        assertEquals(SearchLoad.Loaded, vm.state.value.load)
+        assertNull(vm.state.value.hostSubtitle("hostA"))
+        assertEquals(false, vm.state.value.optionsFailed)
+    }
+
+    @Test fun optionsAreReadOnceForResultsAndReusedByThePanel() {
+        withHosts()
+        val vm = vm()
+        vm.toggle(Mon)
+        vm.toggle(Tue)
+        vm.openPanel()
+        assertEquals(1, backend.optionLoads)
+    }
 }

@@ -70,6 +70,7 @@ object SearchTags {
     const val PrefsMajorMatches = "search_prefs_major_matches"
     const val PrefsMajorMore = "search_prefs_major_more"
     const val PrefsRetry = "search_prefs_retry"
+    fun subtitle(id: String) = "search_subtitle_$id"
     fun badge(id: String) = "search_match_$id"
     fun interest(id: String) = "search_pref_interest_$id"
     fun trait(id: String) = "search_pref_trait_$id"
@@ -175,13 +176,17 @@ private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -
     val times = SearchRules.times(s, r.firstOpen)?.let { SearchText.times(res, r.firstOpen, it) }
     val dates = HostingText.dateRange(s.startDate, s.endDate, state.currentYear)
     val match = state.matchPercent(s.hostId)
+    val subtitle = state.hostSubtitle(s.hostId)
     Surface(
         onClick = { onOpen(s.id) },
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SearchTags.card(s.id)),
         color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Column {
+                Text(host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                if (subtitle != null) Text(subtitle, Modifier.testTag(SearchTags.subtitle(s.id)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (distance != null || match != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 if (distance != null) Surface(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f), shape = RoundedCornerShape(50), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
                     Text(distance, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
