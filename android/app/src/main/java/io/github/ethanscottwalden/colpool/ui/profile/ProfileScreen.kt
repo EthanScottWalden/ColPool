@@ -1,5 +1,10 @@
 package io.github.ethanscottwalden.colpool.ui.profile
 
+import io.github.ethanscottwalden.colpool.ui.hosting.Header
+import io.github.ethanscottwalden.colpool.ui.details.DetailTiles
+import io.github.ethanscottwalden.colpool.ui.details.HostField
+import io.github.ethanscottwalden.colpool.ui.details.PersonHeader
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,19 +60,14 @@ class ProfileActions(
 @Composable
 fun ProfileContent(state: ProfileUiState, actions: ProfileActions, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.profile_title),
-            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp),
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
+        Header(stringResource(R.string.profile_title))
         val profile = state.profile
         when {
             state.status == OptionsStatus.Loading && profile == null ->
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             profile == null || state.status == OptionsStatus.Failed -> LoadError(actions.onRetry, actions.onLogOut)
             else -> Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
+                Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 About(profile, state)
@@ -99,12 +99,21 @@ private fun LoadError(onRetry: () -> Unit, onLogOut: () -> Unit) {
 private fun About(p: OwnProfile, state: ProfileUiState) {
     val o = state.options
     OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("${p.firstName} ${p.lastName}", Modifier.testTag(ProfileTags.Name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Field(R.string.profile_year, label(o.years, p.year))
-            Field(R.string.profile_major, label(o.majors, p.major))
-            Field(R.string.profile_gender, label(o.genders, p.gender))
-            Field(R.string.profile_age, p.age?.toString())
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            val year = label(o.years, p.year)
+            val major = label(o.majors, p.major)
+            PersonHeader(
+                "${p.firstName} ${p.lastName}", PersonText.initials(p.firstName, p.lastName), PersonText.subtitle(year, major),
+                nameModifier = Modifier.testTag(ProfileTags.Name),
+            )
+            DetailTiles(
+                listOfNotNull(
+                    year?.let { HostField.Text(R.string.profile_year, it) },
+                    major?.let { HostField.Text(R.string.profile_major, it) },
+                    p.age?.let { HostField.Text(R.string.profile_age, it.toString()) },
+                    label(o.genders, p.gender)?.let { HostField.Text(R.string.profile_gender, it) },
+                ),
+            )
             Chips(R.string.profile_interests, p.interests.mapNotNull { label(o.interests, it) })
             Chips(R.string.profile_traits, p.traits.mapNotNull { label(o.traits, it) })
             Field(R.string.profile_about_me, p.aboutMe)

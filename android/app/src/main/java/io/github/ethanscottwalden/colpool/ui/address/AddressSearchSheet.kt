@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.R
 import io.github.ethanscottwalden.colpool.data.places.AddressSuggestion
+import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
 import io.github.ethanscottwalden.colpool.data.places.SelectedAddress
 import io.github.ethanscottwalden.colpool.ui.theme.ColPoolTheme
 
@@ -150,6 +152,8 @@ fun AddressSearchContent(
                         .semantics { if (state.resolvingPlaceId == s.placeId) stateDescription = lookingUp }
                         .padding(vertical = 10.dp),
                 ) {
+                    // Decorative: the suggestion's text is the description.
+                    Icon(NavIcons.Pin, contentDescription = null, Modifier.padding(end = 12.dp).size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(s.primaryText, style = MaterialTheme.typography.titleMedium)
                         if (s.secondaryText.isNotBlank()) {

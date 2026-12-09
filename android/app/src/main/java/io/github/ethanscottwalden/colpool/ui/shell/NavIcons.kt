@@ -60,11 +60,40 @@ internal object NavIcons {
         }
     }
 
+    /** The back arrow on the yellow header: a left arrow with a long shaft, drawn heavier than the tab icons. */
+    val Back: ImageVector by lazy {
+        ImageVector.Builder("back", 24.dp, 24.dp, 24f, 24f).path(
+            stroke = SolidColor(Color.Black), strokeLineWidth = 2.5f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(19f, 12f); lineTo(5f, 12f)
+            moveTo(11f, 5f); lineTo(4f, 12f); lineTo(11f, 19f)
+        }.build()
+    }
+
     val Profile: ImageVector by lazy {
         icon("person") {
             circle(12f, 8f, 4f)
             moveTo(4f, 21f)
             arcToRelative(8f, 8f, 0f, false, true, 16f, 0f)
+        }
+    }
+
+    /** A funnel, for the "Host preferences" row. */
+    val Filter: ImageVector by lazy {
+        icon("filter") {
+            moveTo(3f, 5f); lineTo(21f, 5f); lineTo(14f, 13f); lineTo(14f, 20f); lineTo(10f, 18f); lineTo(10f, 13f); close()
+        }
+    }
+
+    /** A map pin, for address results. */
+    val Pin: ImageVector by lazy {
+        icon("pin") {
+            moveTo(12f, 21f)
+            curveTo(8f, 16.5f, 5f, 13f, 5f, 9.5f)
+            arcToRelative(7f, 7f, 0f, false, true, 14f, 0f)
+            curveTo(19f, 13f, 16f, 16.5f, 12f, 21f)
+            close()
+            circle(12f, 9.5f, 2.5f)
         }
     }
 }

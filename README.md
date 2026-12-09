@@ -20,6 +20,7 @@ Core rule: **the client reads, the backend writes.** Seats, requests, consent, p
 | [docs/POLICY.md](docs/POLICY.md) | Domain, privacy and safety rules, non-goals |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | The six phases at a glance |
 | [docs/data-model.md](docs/data-model.md), [docs/adr/](docs/adr/) | Firestore layout and recorded decisions |
+| [docs/acceptance-checklist.md](docs/acceptance-checklist.md), [docs/known-limitations.md](docs/known-limitations.md) | SDD acceptance results and the limits the MVP accepts |
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Machine setup, build, run, test, sandbox |
 | [CLAUDE.md](CLAUDE.md) | How the Claude Code agents work on this repo |
 

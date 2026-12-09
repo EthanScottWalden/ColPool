@@ -50,6 +50,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.ui.shell.EmptyState
+import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
+import io.github.ethanscottwalden.colpool.ui.shell.PersonAvatar
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import io.github.ethanscottwalden.colpool.data.requests.HostProfile
 import io.github.ethanscottwalden.colpool.data.series.DraftLeg
 import io.github.ethanscottwalden.colpool.ui.hosting.DayStatus
@@ -137,16 +141,9 @@ fun RequestDetailsScreen(viewModel: RidingViewModel, modifier: Modifier = Modifi
     )
 }
 
-private fun initials(p: HostProfile?): String = if (p == null) "?" else "${p.firstName.take(1)}${p.lastName.take(1)}".uppercase()
+private fun initials(p: HostProfile?): String = PersonText.initials(p?.firstName, p?.lastName)
 
 private fun fullName(p: HostProfile?): String? = p?.let { "${it.firstName} ${it.lastName}" }
-
-@Composable
-private fun Avatar(text: String) {
-    Surface(Modifier.size(40.dp).clearAndSetSemantics {}, shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-        Box(contentAlignment = Alignment.Center) { Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary) }
-    }
-}
 
 @Composable
 private fun StandingPill(status: RideStanding, modifier: Modifier = Modifier) {
@@ -195,10 +192,7 @@ fun RidingListContent(state: RidingUiState, actions: RidingActions, modifier: Mo
                         Text(stringResource(R.string.riding_load_failed), Modifier.testTag(RidingTags.Failed).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
                         Button(onClick = actions.onRetry, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(RidingTags.Retry)) { Text(stringResource(R.string.hosting_retry)) }
                     }
-                    items.isEmpty() -> Column(Modifier.fillMaxWidth().padding(vertical = 24.dp).testTag(RidingTags.Empty), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.riding_empty_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        Text(stringResource(R.string.riding_empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-                    }
+                    items.isEmpty() -> EmptyState(NavIcons.Riding, stringResource(R.string.riding_empty_title), stringResource(R.string.riding_empty_body), RidingTags.Empty)
                     else -> items.forEach { RideRow(it, state, actions) }
                 }
             }
@@ -225,7 +219,7 @@ private fun RideRow(item: RideItem, state: RidingUiState, actions: RidingActions
             Text(item.series.pickupName, style = MaterialTheme.typography.bodyLarge)
             Text(RidingRules.summary(res, r), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(initials(host))
+                PersonAvatar(initials(host))
                 Column {
                     Text(hostName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(stringResource(R.string.riding_host_line, HostingText.price(res, item.series.priceDollars)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -360,7 +354,7 @@ private fun PeopleSection(item: RideItem, active: SeriesWeekday, status: DayStat
                 val isHost = uid == hostId
                 val cd = stringResource(R.string.requests_profile_cd, name)
                 Row(Modifier.testTag(RidingTags.person(uid)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(initials(p))
+                    PersonAvatar(initials(p))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                         Text(

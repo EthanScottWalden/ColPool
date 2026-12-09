@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.R
 import io.github.ethanscottwalden.colpool.ui.details.DetailsRules
 import io.github.ethanscottwalden.colpool.ui.details.ProfileCard
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 
 object RequesterTags {
     const val Card = "requester_card"
@@ -52,7 +53,10 @@ fun RequesterProfileContent(opened: RequesterProfileState, options: io.github.et
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 val p = opened.profile
                 when {
-                    p != null -> ProfileCard("${p.firstName} ${p.lastName}", DetailsRules.hostFields(p, options), Modifier.testTag(RequesterTags.Card))
+                    p != null -> ProfileCard(
+                        "${p.firstName} ${p.lastName}", DetailsRules.hostFields(p, options), Modifier.testTag(RequesterTags.Card),
+                        initials = PersonText.initials(p.firstName, p.lastName), subtitle = DetailsRules.subtitle(p, options),
+                    )
                     !opened.loaded -> Text(stringResource(R.string.requester_loading), Modifier.testTag(RequesterTags.Loading).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
                     else -> Text(
                         stringResource(R.string.requester_unavailable),
