@@ -9,6 +9,7 @@ import io.github.ethanscottwalden.colpool.data.search.PreferenceStore
 import io.github.ethanscottwalden.colpool.data.search.SearchBackend
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingText
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
+import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import java.time.Clock
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -49,6 +50,12 @@ data class SearchUiState(
 ) {
     /** The match percentage for one host, or null when no preference is chosen. */
     fun matchPercent(hostId: String): Int? = MatchRules.percent(prefs, hostFields[hostId])
+
+    /** "Year · Major" for a result card, from the host's option ids and the loaded lists; null when neither is set or the lists aren't loaded. Never age or gender (RC-20). */
+    fun hostSubtitle(hostId: String): String? {
+        val f = hostFields[hostId] ?: return null
+        return PersonText.subtitle(PersonText.label(options.years, f.year), PersonText.label(options.majors, f.major))
+    }
 
     override fun toString(): String = "SearchUiState(redacted)"
 }
@@ -135,7 +142,7 @@ class SearchViewModel(
 
     fun retryOptions() = loadOptions()
 
-    private fun loadOptions() {
+    private fun loadOptions(reportFailure: Boolean = true) {
         if (optionsJob?.isActive == true) return
         _state.update { it.copy(optionsFailed = false) }
         optionsJob = viewModelScope.launch {
@@ -145,7 +152,7 @@ class SearchViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(optionsFailed = true) }
+                if (reportFailure) _state.update { it.copy(optionsFailed = true) }
             }
         }
     }
@@ -198,6 +205,8 @@ class SearchViewModel(
                         openedSeriesId = it.openedSeriesId?.takeIf { id -> results.any { r -> r.series.id == id } },
                     )
                 }
+                // The lists give the cards' "Year · Major" line and are reused by the preferences panel. A failed read only leaves the line out.
+                if (_state.value.options.majors.isEmpty()) loadOptions(reportFailure = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

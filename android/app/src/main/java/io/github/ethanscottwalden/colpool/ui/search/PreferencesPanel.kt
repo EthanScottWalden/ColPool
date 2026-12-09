@@ -14,6 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -54,7 +59,12 @@ fun PreferencesRow(state: SearchUiState, actions: SearchActions) {
         OutlinedButton(
             onClick = if (state.panelOpen) actions.onClosePanel else actions.onOpenPanel,
             modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp).testTag(SearchTags.PrefsRow).semantics { contentDescription = cd; selected = state.panelOpen },
-        ) { Text(stringResource(R.string.prefs_row, n), fontWeight = FontWeight.Bold) }
+        ) {
+            // The row's description already says what it is; the icon is decoration.
+            Icon(NavIcons.Filter, contentDescription = null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.prefs_row, n), fontWeight = FontWeight.Bold)
+        }
         if (state.panelOpen) PreferencesPanel(state, actions)
     }
 }

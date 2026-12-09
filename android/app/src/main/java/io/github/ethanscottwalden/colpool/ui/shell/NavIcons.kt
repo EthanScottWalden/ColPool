@@ -77,4 +77,23 @@ internal object NavIcons {
             arcToRelative(8f, 8f, 0f, false, true, 16f, 0f)
         }
     }
+
+    /** A funnel, for the "Host preferences" row. */
+    val Filter: ImageVector by lazy {
+        icon("filter") {
+            moveTo(3f, 5f); lineTo(21f, 5f); lineTo(14f, 13f); lineTo(14f, 20f); lineTo(10f, 18f); lineTo(10f, 13f); close()
+        }
+    }
+
+    /** A map pin, for address results. */
+    val Pin: ImageVector by lazy {
+        icon("pin") {
+            moveTo(12f, 21f)
+            curveTo(8f, 16.5f, 5f, 13f, 5f, 9.5f)
+            arcToRelative(7f, 7f, 0f, false, true, 14f, 0f)
+            curveTo(19f, 13f, 16f, 16.5f, 12f, 21f)
+            close()
+            circle(12f, 9.5f, 2.5f)
+        }
+    }
 }
