@@ -2,12 +2,14 @@
 // waits for the ports, seeds reference data and the demo accounts, prints the account table, then keeps
 // the emulators in the foreground. Ctrl+C (or Stop in the IDE) shuts them down. Data is not persisted.
 // No shell is used. Emulator-only: the seed scripts refuse anything else.
+// `--perf` (npm run emulators:perf, #50, ADR 0020): seeds the MVP-scale performance dataset (seed-perf.ts) instead of the activity seed.
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const perf = process.argv.includes("--perf");
 const functionsDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PROJECT = "demo-colpool";
 const PORTS = [9099, 8080, 5001];
@@ -84,10 +86,11 @@ try {
   if (!seeded) throw new Error("seed-dev-accounts failed.");
   // Past trips and current activity for the export and student screens. Not essential: a failure only warns.
   // A scenario cut off half way is skipped on a re-run; fine, because emulator data is not persisted (restart for a clean seed).
-  const activityOk = await runSeed("seed-dev-activity.ts");
+  // With --perf, the dataset is 1,000 students and 300 series (several minutes); the app waits for dev.staff, which comes last.
+  const activityOk = await runSeed(perf ? "seed-perf.ts" : "seed-dev-activity.ts");
   if (!(await runSeed("seed-dev-accounts.ts"))) throw new Error("seed-dev-accounts (staff account) failed.");
   if (activityOk) console.log("\nEmulators are ready and seeded. Press Ctrl+C (or Stop) to shut down.");
-  else console.warn("\nWARNING: seed-dev-activity failed, so the history and activity data is missing or partial (the accounts work). Restart the emulators to try again. Press Ctrl+C (or Stop) to shut down.");
+  else console.warn(`\nWARNING: ${perf ? "seed-perf" : "seed-dev-activity"} failed, so the history and activity data is missing or partial (the accounts work). Restart the emulators to try again. Press Ctrl+C (or Stop) to shut down.`);
 } catch (e) {
   console.error(`\n${e.message}`);
   failed = true;

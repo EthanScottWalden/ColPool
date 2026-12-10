@@ -27,6 +27,9 @@
     "preemulators": "npm run build",
     "emulators": "node scripts/emulator-env.mjs emulators:start --only auth,firestore,functions --project demo-colpool",
     "emulators:dev": "node scripts/dev-emulators.mjs",
+    "emulators:perf": "node scripts/dev-emulators.mjs --perf",
+    "perf:notify": "node scripts/perf-notify.ts",
+    "perf:report": "node scripts/perf-report.ts",
     "pretest:e2e": "npm run build",
     "test:e2e": "node scripts/emulator-env.mjs emulators:exec --only auth,firestore,functions --project demo-colpool \"node --test --test-concurrency=1 functions/test/e2e/*.e2e.ts\""
   },
