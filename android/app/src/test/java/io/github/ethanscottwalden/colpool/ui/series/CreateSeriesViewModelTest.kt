@@ -383,4 +383,25 @@ class CreateSeriesViewModelTest {
         val sent = backend.calls.single().toString()
         assertTrue(sent.contains("wed") && sent.contains("fri") && sent.contains("mon"))
     }
+
+    @Test fun copyLeavesANoteUntilTheHostMovesOn() {
+        val vm = copyVm()
+        assertNull(vm.state.value.copyNote)
+        vm.copyDay(mon, setOf(wed, fri))
+        assertEquals(CopyNote(mon, listOf(wed, fri)), vm.state.value.copyNote)
+        vm.selectDay(wed)
+        assertNull(vm.state.value.copyNote)
+    }
+
+    @Test fun noNoteWhileAskingOrAfterCancelButOneAfterConfirm() {
+        val vm = copyVm()
+        vm.setDepartTime(wed, Direction.ToCampus, 480)
+        vm.copyDay(mon, setOf(wed, fri))
+        assertNull(vm.state.value.copyNote)
+        vm.cancelCopy()
+        assertNull(vm.state.value.copyNote)
+        vm.copyDay(mon, setOf(wed, fri))
+        vm.confirmCopy()
+        assertEquals(CopyNote(mon, listOf(wed, fri)), vm.state.value.copyNote)
+    }
 }

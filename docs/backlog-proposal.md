@@ -307,7 +307,7 @@ Prototype = https://claude.ai/artifact/BfQnzLbSXie9qTrGaGk7wP. Plan = `INTENT.md
 - **Outcome:** Form for pickup spot (TMP-08 with public-place hint), start/end dates, price ($1–99 whole), vehicle (≤ 60), max riders (1–6), weekday toggles; per weekday and direction: departure time (12-hour, Pacific), ordered stops (address + 0–120 min, with stop warning), campus drop-off/pickup chips. Continue calls route preview (TMP-16) and shows returned errors.
 - **SDD:** US-03; RC-05, RC-11, RC-13, RC-18, RC-30; DD-10.
 - **Acceptance criteria:** Every RC-30 limit enforced in UI; per-day and per-direction differences supported; server errors shown against the right field.
-- **UI/UX:** Prototype: Create Series (pickup-spot hint, weekday schedule card, add-stop sheet + stop warning, campus-point chips). **Do not build "Copy schedule to the other days".**
+- **UI/UX:** Prototype: Create Series (pickup-spot hint, weekday schedule card, add-stop sheet + stop warning, campus-point chips). **Do not build "Copy schedule to the other days".** (Superseded: #200 brought copy-schedule into scope on 2026-12-09.)
 - **Depends on:** TMP-08, TMP-12, TMP-14.
 - **Testing:** UI tests for limits; device check.
 - **Constraints:** No one-way series, no free-text campus points.

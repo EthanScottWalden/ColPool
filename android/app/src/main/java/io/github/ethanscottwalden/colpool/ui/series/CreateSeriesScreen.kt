@@ -115,6 +115,8 @@ object SeriesTags {
     const val CopyConfirm = "series_copy_confirm"
     const val CopyReplaceConfirm = "series_copy_replace_confirm"
     const val CopyReplaceCancel = "series_copy_replace_cancel"
+    const val CopyDone = "series_copy_done"
+    const val CopyCancel = "series_copy_cancel"
     fun copyDay(w: SeriesWeekday) = "series_copy_day_${w.id}"
 }
 
@@ -416,17 +418,17 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
         }
     }
     state.pendingCopy?.let { p ->
-        val names = p.overwrites.map { stringResource(it.fullName) }.joinToString(", ")
+        val names = dayList(p.overwrites)
         val sourceName = stringResource(p.source.fullName)
         AlertDialog(
             onDismissRequest = actions.onCancelCopy,
             title = { Text(stringResource(R.string.series_copy_replace_title)) },
             text = { Text(stringResource(R.string.series_copy_replace_body, names, sourceName)) },
             confirmButton = {
-                TextButton(onClick = actions.onConfirmCopy, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceConfirm)) { Text(stringResource(R.string.series_copy_replace_confirm)) }
+                TextButton(onClick = actions.onConfirmCopy, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceConfirm)) { Text(stringResource(R.string.series_copy_replace_confirm), fontWeight = FontWeight.Bold) }
             },
             dismissButton = {
-                TextButton(onClick = actions.onCancelCopy, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceCancel)) { Text(stringResource(R.string.series_cancel)) }
+                TextButton(onClick = actions.onCancelCopy, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceCancel)) { Text(stringResource(R.string.series_cancel)) }
             },
         )
     }
@@ -521,10 +523,24 @@ private fun ScheduleCard(state: CreateSeriesUiState, active: SeriesWeekday, acti
                 OutlinedButton(onClick = onCopy, enabled = canCopy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SeriesTags.CopyButton)) {
                     Text(stringResource(R.string.series_copy_button))
                 }
+                state.copyNote?.let { n ->
+                    Text(
+                        stringResource(R.string.series_copy_done, stringResource(n.source.fullName), dayList(n.targets)),
+                        style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.testTag(SeriesTags.CopyDone).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
                 if (!canCopy) Text(stringResource(R.string.series_copy_need_plan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
+}
+
+/** "Monday", "Monday and Friday", "Monday, Wednesday and Friday" (same style as the bulk-request names). */
+@Composable
+internal fun dayList(days: List<SeriesWeekday>): String {
+    val names = days.map { stringResource(it.fullName) }
+    return if (names.size <= 1) names.joinToString("") else stringResource(R.string.host_bulk_list_and, names.dropLast(1).joinToString(", "), names.last())
 }
 
 /**
@@ -562,7 +578,7 @@ fun CopyDaysSheetContent(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.series_cancel)) }
+            TextButton(onClick = onCancel, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyCancel)) { Text(stringResource(R.string.series_cancel)) }
             Button(onClick = { onCopy(chosen) }, enabled = chosen.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyConfirm)) {
                 Text(stringResource(R.string.series_copy_confirm))
             }

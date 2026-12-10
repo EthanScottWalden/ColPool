@@ -80,6 +80,9 @@ data class DayForm(val toCampus: LegForm = LegForm(), val fromCampus: LegForm = 
     val isSetUp: Boolean get() = this != DayForm()
 }
 
+/** The last copy that happened, shown (and announced) until the host moves on (#200). */
+data class CopyNote(val source: SeriesWeekday, val targets: List<SeriesWeekday>)
+
 /** A copy waiting for the host's yes because [overwrites] already have their own setup (#200). */
 data class PendingCopy(val source: SeriesWeekday, val targets: List<SeriesWeekday>, val overwrites: List<SeriesWeekday>)
 
@@ -98,6 +101,7 @@ data class CreateSeriesUiState(
     val activeDay: SeriesWeekday? = null,
     /** Set when "copy to other days" would replace a day that already has its own setup; cleared by confirm or cancel. */
     val pendingCopy: PendingCopy? = null,
+    val copyNote: CopyNote? = null,
     val errors: List<SeriesError> = emptyList(),
     val submitting: Boolean = false,
     /** The draft the last successful route preview saved; the next Continue overwrites it (ADR 0008). Never shown. */

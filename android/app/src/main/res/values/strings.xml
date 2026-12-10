@@ -182,6 +182,7 @@
     <string name="series_copy_hint">Copies both times, both campus points and any stops. You can still change each day afterward.</string>
     <string name="series_copy_day_cd">Copy to %1$s</string>
     <string name="series_copy_has_plan">already has a plan</string>
+    <string name="series_copy_done">Copied %1$s to %2$s.</string>
     <string name="series_copy_confirm">Copy</string>
     <string name="series_copy_replace_title">Replace this plan?</string>
     <string name="series_copy_replace_body">%1$s already has its own plan. Copying %2$s will replace it.</string>

@@ -75,11 +75,12 @@ class CreateSeriesViewModel(
             val left = s.weekdays - w
             // Unselecting only hides the day: its times and stops stay in [days] and come back on reselect (#192).
             s.copy(
+                copyNote = null,
                 weekdays = left,
                 activeDay = if (s.activeDay == w) SeriesWeekday.entries.firstOrNull { it in left } else s.activeDay,
             )
         } else {
-            s.copy(weekdays = s.weekdays + w, days = if (w in s.days) s.days else s.days + (w to DayForm()), activeDay = w)
+            s.copy(copyNote = null, weekdays = s.weekdays + w, days = if (w in s.days) s.days else s.days + (w to DayForm()), activeDay = w)
         }
     }
 
@@ -116,10 +117,10 @@ class CreateSeriesViewModel(
     private fun applyCopy(source: SeriesWeekday, targets: List<SeriesWeekday>) =
         edit(*targets.map { "days.${it.id}" }.toTypedArray()) { s ->
             val from = s.day(source)
-            s.copy(days = s.days + targets.map { it to from })
+            s.copy(days = s.days + targets.map { it to from }, copyNote = CopyNote(source, targets))
         }
 
-    fun selectDay(w: SeriesWeekday) = _state.update { if (w in it.weekdays) it.copy(activeDay = w) else it }
+    fun selectDay(w: SeriesWeekday) = _state.update { if (w in it.weekdays) it.copy(activeDay = w, copyNote = null) else it }
 
     private fun editLeg(w: SeriesWeekday, d: Direction, clear: String, block: (LegForm) -> LegForm) {
         val base = "days.${w.id}.${d.id}"
