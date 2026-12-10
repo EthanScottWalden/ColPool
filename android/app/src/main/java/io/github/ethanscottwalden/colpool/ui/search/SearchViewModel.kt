@@ -7,6 +7,8 @@ import io.github.ethanscottwalden.colpool.data.search.HostMatchFields
 import io.github.ethanscottwalden.colpool.data.search.InMemoryPreferenceStore
 import io.github.ethanscottwalden.colpool.data.search.PreferenceStore
 import io.github.ethanscottwalden.colpool.data.search.SearchBackend
+import io.github.ethanscottwalden.colpool.perf.Perf
+import io.github.ethanscottwalden.colpool.perf.PerfTrace
 import io.github.ethanscottwalden.colpool.ui.hosting.HostingText
 import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
 import io.github.ethanscottwalden.colpool.ui.shell.PersonText
@@ -47,6 +49,8 @@ data class SearchUiState(
     val optionsFailed: Boolean = false,
     /** The match fields of the hosts shown (null value: not readable, so no badge). */
     val hostFields: Map<String, HostMatchFields?> = emptyMap(),
+    /** Counts the searches started by a weekday-chip tap (#50 timing). Never shown; 0 until the first one. */
+    val runSeq: Int = 0,
 ) {
     /** The match percentage for one host, or null when no preference is chosen. */
     fun matchPercent(hostId: String): Int? = MatchRules.percent(prefs, hostFields[hostId])
@@ -72,6 +76,8 @@ class SearchViewModel(
     private val backend: SearchBackend,
     private val clock: Clock = Clock.systemUTC(),
     private val store: PreferenceStore = InMemoryPreferenceStore(),
+    private val perf: PerfTrace = Perf.trace,
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState(currentYear = HostingText.yearOf(clock)))
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
@@ -79,6 +85,11 @@ class SearchViewModel(
     private val hostCache = HashMap<String, HostMatchFields?>()
     private var prefsUid: String? = null
     private var optionsJob: Job? = null
+
+    // #50: the run started by the latest chip tap and when it began. Only chip taps are timed, never refresh() or retry().
+    private var timedSeq = 0
+    private var timedStartNanos = 0L
+    private var timedPending = false
 
     fun toggle(w: SeriesWeekday) {
         syncPrefs()
@@ -88,8 +99,23 @@ class SearchViewModel(
             job?.cancel()
             _state.update { it.copy(load = SearchLoad.Idle, results = emptyList()) }
         } else {
+            timedSeq = _state.value.runSeq + 1
+            timedStartNanos = nanoTime()
+            timedPending = true
+            _state.update { it.copy(runSeq = timedSeq) }
             run(showLoading = true)
         }
+    }
+
+    /**
+     * The screen drew its first frame with the results of run [seq] (#50). Logs the time from the chip tap, once per run.
+     * Ignored if a newer run or a refresh took over, or the results are not the ones shown.
+     */
+    fun onResultsFrame(seq: Int) {
+        val s = _state.value
+        if (!timedPending || seq != timedSeq || s.runSeq != seq || s.load != SearchLoad.Loaded) return
+        timedPending = false
+        perf.event("search first-frame", null, "run" to seq.toLong(), "ms" to (nanoTime() - timedStartNanos) / 1_000_000, "results" to s.results.size.toLong(), "days" to s.picked.size.toLong())
     }
 
     fun retry() = run(showLoading = true)
@@ -97,6 +123,7 @@ class SearchViewModel(
     /** Called when the Search tab is shown again: reads fresh results without blanking the old ones. */
     fun refresh() {
         syncPrefs()
+        timedPending = false // a refresh is not a timed search
         if (_state.value.picked.isNotEmpty() && _state.value.load != SearchLoad.Loading) run(showLoading = false)
     }
 
@@ -175,6 +202,7 @@ class SearchViewModel(
     fun reset() {
         job?.cancel()
         job = null
+        timedPending = false
         optionsJob?.cancel()
         optionsJob = null
         hostCache.clear()
