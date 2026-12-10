@@ -98,18 +98,41 @@ class CreateSeriesViewModelTest {
         assertTrue(SeriesChecks.run(vm.state.value, TODAY).any { it.path == "days.wed.toCampus.campusPointId" })
     }
 
-    @Test fun stopMinutesChangeAfterTheStopIsAdded() {
+    @Test fun editStopChangesPlaceMinutesOrBothInOneStep() {
         val vm = filledVm()
-        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(minutes = 5))
-        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, minutes = 3))
-        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 1, 15)
-        val stops = vm.state.value.day(SeriesWeekday.Mon).toCampus.stops
-        assertEquals(listOf(5, 15), stops.map { it.minutes })
-        assertEquals(SeriesTestData.GAS_STATION, stops[1].address)
-        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 0, 500)
-        assertEquals(120, vm.state.value.day(SeriesWeekday.Mon).toCampus.stops[0].minutes)
-        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 9, 10)
-        assertEquals(2, vm.state.value.day(SeriesWeekday.Mon).toCampus.stops.size)
+        val mon = SeriesWeekday.Mon
+        val d = Direction.ToCampus
+        vm.addStop(mon, d, SeriesTestData.stop(SeriesTestData.STARBUCKS, 5))
+        vm.addStop(mon, d, SeriesTestData.stop(SeriesTestData.GAS_STATION, 3))
+        // Place only.
+        vm.editStop(mon, d, 0, StopForm(SeriesTestData.GAS_STATION, 5))
+        assertEquals(StopForm(SeriesTestData.GAS_STATION, 5), vm.state.value.day(mon).toCampus.stops[0])
+        // Minutes only.
+        vm.editStop(mon, d, 0, StopForm(SeriesTestData.GAS_STATION, 20))
+        assertEquals(StopForm(SeriesTestData.GAS_STATION, 20), vm.state.value.day(mon).toCampus.stops[0])
+        // Both.
+        vm.editStop(mon, d, 0, StopForm(SeriesTestData.STARBUCKS, 45))
+        assertEquals(StopForm(SeriesTestData.STARBUCKS, 45), vm.state.value.day(mon).toCampus.stops[0])
+        // The other stop, the order and the count are untouched; out-of-range minutes clamp; a bad index changes nothing.
+        assertEquals(StopForm(SeriesTestData.GAS_STATION, 3), vm.state.value.day(mon).toCampus.stops[1])
+        vm.editStop(mon, d, 1, StopForm(SeriesTestData.STARBUCKS, 500))
+        assertEquals(120, vm.state.value.day(mon).toCampus.stops[1].minutes)
+        val before = vm.state.value.day(mon).toCampus.stops
+        vm.editStop(mon, d, 7, StopForm(SeriesTestData.STARBUCKS, 1))
+        assertEquals(before, vm.state.value.day(mon).toCampus.stops)
+    }
+
+    @Test fun editedStopsAreCopiedWithTheSchedule() {
+        val vm = copyVm()
+        val edited = StopForm(SeriesTestData.GAS_STATION, 11)
+        vm.editStop(mon, Direction.ToCampus, 0, edited)
+        assertTrue(vm.copyDay(mon, setOf(wed)))
+        assertEquals(listOf(edited), vm.state.value.day(wed).toCampus.stops)
+        // Over a day that already has its own stops, the copy asks first and then carries the edited stop.
+        vm.editStop(mon, Direction.ToCampus, 0, StopForm(SeriesTestData.STARBUCKS, 30))
+        assertFalse(vm.copyDay(mon, setOf(wed)))
+        vm.confirmCopy()
+        assertEquals(listOf(StopForm(SeriesTestData.STARBUCKS, 30)), vm.state.value.day(wed).toCampus.stops)
     }
 
     @Test fun limitsAreEnforcedWhileTyping() {
@@ -317,7 +340,7 @@ class CreateSeriesViewModelTest {
         vm.copyDay(mon, setOf(wed, fri))
         vm.setDepartTime(wed, Direction.ToCampus, 540)
         vm.removeStop(fri, Direction.ToCampus, 0)
-        vm.setStopMinutes(wed, Direction.FromCampus, 0, 30)
+        vm.editStop(wed, Direction.FromCampus, 0, vm.state.value.day(wed).fromCampus.stops[0].copy(minutes = 30))
         vm.addStop(mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, 3))
         val s = vm.state.value
         assertEquals(450, s.day(mon).toCampus.departMinutes)

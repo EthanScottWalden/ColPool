@@ -169,10 +169,14 @@
     <string name="series_weekdays_hint">Tap a day to turn it on or off. A day you turn off is kept, but isn\'t posted.</string>
     <string name="series_edit_days_title">Edit a day\'s plan</string>
     <string name="series_edit_day_cd">Edit %1$s plan</string>
-    <string name="series_stop_time_title">Time at this stop</string>
+    <string name="series_edit_stop_title">Edit stop</string>
+    <string name="series_stop_place_label">Place</string>
+    <string name="series_stop_place_none">No place chosen yet. Search below and tap a result.</string>
+    <string name="series_stop_minutes_invalid">Enter a whole number from 0 to 120.</string>
     <string name="series_stop_add_confirm">Add stop</string>
     <string name="series_stop_save">Save</string>
-    <string name="series_stop_change_time">Change time</string>
+    <string name="series_stop_edit">Edit</string>
+    <string name="series_stop_edit_cd">Edit stop at %1$s</string>
     <string name="series_day_driving">driving</string>
     <string name="series_day_done">done</string>
     <string name="series_day_todo">to do</string>

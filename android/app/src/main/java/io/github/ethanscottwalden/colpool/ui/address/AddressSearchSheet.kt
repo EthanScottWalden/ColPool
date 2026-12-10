@@ -3,6 +3,7 @@ package io.github.ethanscottwalden.colpool.ui.address
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -91,6 +92,8 @@ fun AddressSearchContent(
     notice: (@Composable () -> Unit)? = null,
     /** Screenshot tests only: a fixed progress value, so the golden shows a visible spinner. Production keeps it indeterminate. */
     progressForTest: Float? = null,
+    /** Replaces the Close button, e.g. the stop sheet's minutes field and its confirm buttons (#247). */
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val chooseLabel = stringResource(R.string.address_search_choose)
     val lookingUp = stringResource(R.string.address_search_looking_up)
@@ -135,7 +138,7 @@ fun AddressSearchContent(
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(top = 12.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
-        } else if (state.suggestions.isEmpty() && state.error == null && state.query.trim().length >= AddressSearchViewModel.MIN_CHARS) {
+        } else if (state.suggestions.isEmpty() && state.selected == null && state.error == null && state.query.trim().length >= AddressSearchViewModel.MIN_CHARS) {
             Text(
                 stringResource(R.string.address_search_no_results),
                 style = MaterialTheme.typography.bodyMedium,
@@ -178,8 +181,12 @@ fun AddressSearchContent(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 12.dp),
         )
-        OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
-            Text(stringResource(R.string.address_search_close))
+        if (footer != null) {
+            footer()
+        } else {
+            OutlinedButton(onClick = onClose, modifier = Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 16.dp)) {
+                Text(stringResource(R.string.address_search_close))
+            }
         }
     }
 }
