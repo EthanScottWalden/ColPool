@@ -123,24 +123,16 @@ class CreateSeriesViewModelTest {
     }
 
     @Test fun editedStopsAreCopiedWithTheSchedule() {
-        val vm = filledVm()
-        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop())
-        vm.editStop(SeriesWeekday.Mon, Direction.ToCampus, 0, StopForm(SeriesTestData.GAS_STATION, 11))
-        assertEquals(listOf(StopForm(SeriesTestData.GAS_STATION, 11)), vm.state.value.day(SeriesWeekday.Mon).toCampus.stops)
-    }
-
-    @Test fun stopMinutesChangeAfterTheStopIsAdded() {
-        val vm = filledVm()
-        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(minutes = 5))
-        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, minutes = 3))
-        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 1, 15)
-        val stops = vm.state.value.day(SeriesWeekday.Mon).toCampus.stops
-        assertEquals(listOf(5, 15), stops.map { it.minutes })
-        assertEquals(SeriesTestData.GAS_STATION, stops[1].address)
-        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 0, 500)
-        assertEquals(120, vm.state.value.day(SeriesWeekday.Mon).toCampus.stops[0].minutes)
-        vm.setStopMinutes(SeriesWeekday.Mon, Direction.ToCampus, 9, 10)
-        assertEquals(2, vm.state.value.day(SeriesWeekday.Mon).toCampus.stops.size)
+        val vm = copyVm()
+        val edited = StopForm(SeriesTestData.GAS_STATION, 11)
+        vm.editStop(mon, Direction.ToCampus, 0, edited)
+        assertTrue(vm.copyDay(mon, setOf(wed)))
+        assertEquals(listOf(edited), vm.state.value.day(wed).toCampus.stops)
+        // Over a day that already has its own stops, the copy asks first and then carries the edited stop.
+        vm.editStop(mon, Direction.ToCampus, 0, StopForm(SeriesTestData.STARBUCKS, 30))
+        assertFalse(vm.copyDay(mon, setOf(wed)))
+        vm.confirmCopy()
+        assertEquals(listOf(StopForm(SeriesTestData.STARBUCKS, 30)), vm.state.value.day(wed).toCampus.stops)
     }
 
     @Test fun limitsAreEnforcedWhileTyping() {
@@ -348,7 +340,7 @@ class CreateSeriesViewModelTest {
         vm.copyDay(mon, setOf(wed, fri))
         vm.setDepartTime(wed, Direction.ToCampus, 540)
         vm.removeStop(fri, Direction.ToCampus, 0)
-        vm.setStopMinutes(wed, Direction.FromCampus, 0, 30)
+        vm.editStop(wed, Direction.FromCampus, 0, vm.state.value.day(wed).fromCampus.stops[0].copy(minutes = 30))
         vm.addStop(mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, 3))
         val s = vm.state.value
         assertEquals(450, s.day(mon).toCampus.departMinutes)

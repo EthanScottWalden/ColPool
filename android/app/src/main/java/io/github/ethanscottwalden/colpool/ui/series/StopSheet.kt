@@ -8,6 +8,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -59,6 +64,16 @@ data class StopSheetDraft(val place: SelectedAddress?, val minutesText: String) 
     fun toStop(): StopForm? = place?.let { p -> minutes?.let { StopForm(p, it) } }
 
     companion object {
+        /** Survives rotation: place text, id and coordinates plus the typed minutes. */
+        val Saver: androidx.compose.runtime.saveable.Saver<StopSheetDraft, Any> = listSaver(
+            save = { d ->
+                listOf(d.minutesText, d.place?.text, d.place?.placeId, d.place?.lat, d.place?.lng)
+            },
+            restore = { l ->
+                val place = (l[1] as String?)?.let { SelectedAddress(it, l[2] as String, l[3] as Double, l[4] as Double) }
+                StopSheetDraft(place, l[0] as String)
+            },
+        )
         fun forNew() = StopSheetDraft(null, DEFAULT_STOP_MINUTES.toString())
         fun forStop(stop: StopForm) = StopSheetDraft(stop.address, stop.minutes.toString())
     }
@@ -79,7 +94,7 @@ fun StopSheet(
     onDismiss: () -> Unit,
 ) {
     val search by viewModel.state.collectAsStateWithLifecycle()
-    var draft by remember { mutableStateOf(existing?.let(StopSheetDraft::forStop) ?: StopSheetDraft.forNew()) }
+    var draft by rememberSaveable(stateSaver = StopSheetDraft.Saver) { mutableStateOf(existing?.let(StopSheetDraft::forStop) ?: StopSheetDraft.forNew()) }
     // A resolved suggestion fills the place; the stop is not added until the button is tapped.
     LaunchedEffect(search.selected) { search.selected?.let { draft = draft.withPlace(it) } }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -161,8 +176,12 @@ fun StopSheetContent(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SeriesTags.StopCancel),
                 ) { Text(stringResource(R.string.series_cancel)) }
                 if (onRemove != null) {
+                    // Destructive: error colours, and set apart from Save/Cancel (#192 rule).
+                    HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 8.dp))
                     OutlinedButton(
-                        onClick = onRemove, colors = Quiet.colors(), border = Quiet.border(),
+                        onClick = onRemove,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SeriesTags.StopRemove),
                     ) { Text(stringResource(R.string.series_stop_remove)) }
                 }

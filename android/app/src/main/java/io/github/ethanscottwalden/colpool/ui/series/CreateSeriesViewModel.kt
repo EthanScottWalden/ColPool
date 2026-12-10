@@ -144,15 +144,6 @@ class CreateSeriesViewModel(
         else leg.copy(stops = leg.stops + stop.copy(minutes = stop.minutes.coerceIn(SeriesLimits.STOP_MINUTES_MIN, SeriesLimits.STOP_MINUTES_MAX)))
     }
 
-    /** Changes the minutes at an added stop without removing it; out-of-range values are clamped to 0..120. */
-    fun setStopMinutes(w: SeriesWeekday, d: Direction, index: Int, minutes: Int) = editLeg(w, d, "stops") { leg ->
-        if (index !in leg.stops.indices) leg else leg.copy(
-            stops = leg.stops.mapIndexed { i, st ->
-                if (i == index) st.copy(minutes = minutes.coerceIn(SeriesLimits.STOP_MINUTES_MIN, SeriesLimits.STOP_MINUTES_MAX)) else st
-            },
-        )
-    }
-
     /** Replaces the place and minutes of an added stop together (#247); the minutes are clamped to 0..120. */
     fun editStop(w: SeriesWeekday, d: Direction, index: Int, stop: StopForm) = editLeg(w, d, "stops") { leg ->
         if (index !in leg.stops.indices) leg else leg.copy(
