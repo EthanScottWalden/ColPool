@@ -135,9 +135,15 @@ export function createRoutePreviewHandler(deps: RoutePreviewDeps = {}) {
       campus.set(s.id, { lat: c.lat, lng: c.lng });
     }
 
-    const client = dedupeRoutesClient(
-      deps.routesClient ?? (useEmulatorFake() ? new FakeRoutesClient() : createHttpRoutesClient(ROUTES_API_KEY.value())),
-    );
+    // #51: counts the calls that reach the Routes client (after the de-duplication), for the "complete" log line.
+    const base = deps.routesClient ?? (useEmulatorFake() ? new FakeRoutesClient() : createHttpRoutesClient(ROUTES_API_KEY.value()));
+    let routesCalls = 0;
+    const client = dedupeRoutesClient({
+      computeRoute(points) {
+        routesCalls++;
+        return base.computeRoute(points);
+      },
+    });
 
     const route: SeriesDraftDoc["route"] = {};
     const failedPaths: string[] = [];
@@ -214,7 +220,7 @@ export function createRoutePreviewHandler(deps: RoutePreviewDeps = {}) {
       }
     });
 
-    logger.info("route-preview complete", { uid, weekdays: input.weekdays.length });
+    logger.info("route-preview complete", { uid, weekdays: input.weekdays.length, routesCalls });
     return { draftId: ref.id, inputHash, route };
   };
 }
