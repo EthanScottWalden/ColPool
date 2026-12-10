@@ -308,6 +308,24 @@ describe("postSeries", () => {
     assert.deepEqual(await state(auth!.uid, id), before);
   });
 
+  it("logs carry no uid (ARCHITECTURE: uids only in sign-up logs)", async () => {
+    const lines: string[] = [];
+    const rec = (m: string, d?: object) => void lines.push(m + JSON.stringify(d ?? {}));
+    const logged = createPostSeriesHandler({ db, now: () => NOW, logger: { info: rec, error: rec } });
+    const auth = await student();
+    const id = await review(auth);
+    await logged(req(auth, { draftId: id, series: series() }));
+    // A second host, so the RC-32 check doesn't see the first series.
+    const other = await student();
+    const broken = await review(other);
+    await db.doc(`seriesDrafts/${broken}`).update({ status: "posted" });
+    await rejects(logged(req(other, { draftId: broken, series: series() })), "internal");
+    const log = lines.join("\n");
+    assert.match(log, /post-series complete/);
+    assert.match(log, /inconsistent draft state/);
+    assert.ok(!log.includes(auth!.uid) && !log.includes(other!.uid));
+  });
+
   it("inconsistent draft state is an internal error", async () => {
     const auth = await student();
     const id = await review(auth);

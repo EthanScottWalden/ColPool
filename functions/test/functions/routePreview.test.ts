@@ -214,8 +214,17 @@ describe("routePreview (layer 1: fake Routes client)", () => {
     const line = JSON.parse(l.text().split("\n").find((x) => x.includes("route-preview complete")) as string);
     assert.equal(line.data.routesCalls, fake.calls.length);
     assert.equal(line.data.routesCalls, 2);
-    assert.deepEqual(Object.keys(line.data).sort(), ["routesCalls", "uid", "weekdays"]);
+    assert.deepEqual(Object.keys(line.data).sort(), ["routesCalls", "weekdays"]);
     assert.ok(!l.text().includes("Pickup Way"));
+  });
+
+  it("no log line carries the caller uid (ARCHITECTURE: uids only in sign-up logs)", async () => {
+    const auth = await student();
+    const failing = new FakeRoutesClient({ leg });
+    const { handler, l } = setup(failing);
+    await handler(req(auth, { series: series() }));
+    assert.ok(l.text().includes("route-preview complete"));
+    assert.ok(!l.text().includes(auth!.uid));
   });
 
   it("creates a draft, then an overwrite keeps createdAt and the same id", async () => {

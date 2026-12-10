@@ -138,6 +138,23 @@ describe("sendRequest", () => {
     assert.equal((await counts(rider!.uid, host!.uid, id)).notifs, 1);
   });
 
+  it("logs carry no uid (ARCHITECTURE: uids only in sign-up logs)", async () => {
+    const lines: string[] = [];
+    const rec = (m: string, d?: object) => void lines.push(m + JSON.stringify(d ?? {}));
+    const logged = createSendRequestHandler({ db, now: () => NOW, logger: { info: rec, error: rec } });
+    const host = await student();
+    const rider = await student();
+    const id = await postedSeries(host!.uid);
+    await logged(req(rider, { seriesId: id, weekdays: ["mon"] }));
+    const noProfile = await student();
+    await db.collection(COLLECTIONS.profiles).doc(noProfile!.uid).delete();
+    await rejects(logged(req(noProfile, { seriesId: id, weekdays: ["mon"] })), "internal");
+    const log = lines.join("\n");
+    assert.match(log, /send-request complete/);
+    assert.match(log, /profile missing/);
+    for (const u of [host!.uid, rider!.uid, noProfile!.uid]) assert.ok(!log.includes(u));
+  });
+
   it("parallel duplicate requests create exactly one request and one notification", async () => {
     const host = await student();
     const rider = await student();
