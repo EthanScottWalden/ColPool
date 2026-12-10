@@ -205,6 +205,19 @@ describe("routePreview (layer 1: fake Routes client)", () => {
     assert.deepEqual(Object.keys(out.route), ["mon", "tue", "wed", "thu", "fri"]);
   });
 
+  it("the complete log line carries the Routes call count and no address (#51)", async () => {
+    const day = series().days.mon!;
+    const s = series({ weekdays: ["mon", "tue", "wed"], days: { mon: day, tue: day, wed: day } });
+    const fake = new FakeRoutesClient({ leg });
+    const { handler, l } = setup(fake);
+    await handler(req(await student(), { series: s }));
+    const line = JSON.parse(l.text().split("\n").find((x) => x.includes("route-preview complete")) as string);
+    assert.equal(line.data.routesCalls, fake.calls.length);
+    assert.equal(line.data.routesCalls, 2);
+    assert.deepEqual(Object.keys(line.data).sort(), ["routesCalls", "uid", "weekdays"]);
+    assert.ok(!l.text().includes("Pickup Way"));
+  });
+
   it("creates a draft, then an overwrite keeps createdAt and the same id", async () => {
     const auth = await student();
     const { handler } = setup(new FakeRoutesClient({ leg }));

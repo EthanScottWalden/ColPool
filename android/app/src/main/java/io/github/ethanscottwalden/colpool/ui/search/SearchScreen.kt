@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +101,13 @@ class SearchActions(
 fun SearchTab(viewModel: SearchViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
+    // #50: the first frame drawn after this run's results arrived. Does nothing in release (the trace is a no-op).
+    LaunchedEffect(state.runSeq, state.load) {
+        if (state.runSeq > 0 && state.load == SearchLoad.Loaded) {
+            withFrameNanos { }
+            viewModel.onResultsFrame(state.runSeq)
+        }
+    }
     SearchContent(state, SearchActions(
         viewModel::toggle, viewModel::open, viewModel::retry, viewModel::dismissRequestSent,
         viewModel::openPanel, viewModel::closePanel, viewModel::toggleInterest, viewModel::toggleTrait,

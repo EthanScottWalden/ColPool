@@ -239,6 +239,41 @@ Without gcloud, type the key without echo: `read -s ROUTES_API_KEY && export ROU
 
 It prints the UTC time, the call count, meters, seconds, miles, minutes and `PASS` or `FAIL` per check, never the key or headers. `--capture` writes only the first response body, replacing the provisional fixture; commit it after a look. Paste the output into the PR. See [ADR 0008](docs/adr/0008-route-preview.md) for why this runs after the merge.
 
+### Performance check
+
+Owner run for #50 (search under 3 s, notifications under 10 s) and #51 (Maps usage). About 20 minutes of emulator work plus the seed. Why and how it is measured, the limits, and where the results go: [ADR 0020](docs/adr/0020-performance-check.md). Everything runs on the emulators; nothing touches the real project except the normal debug Places lookups in part 2.
+
+**Before you start:** pull the same branch in **both** the Windows clone and the WSL checkout `~/ColPool`, run `npm ci` in `functions/`, and restart the emulators. The emulators run from WSL, so a stale WSL copy runs old code.
+
+**Part 1: search and notifications (#50)**
+
+1. **Start the emulators with the perf dataset** (WSL): `cd ~/ColPool/functions && npm run emulators:perf`. It seeds 1,000 students, 200 active series and the rest (several minutes), then prints `Emulators are ready and seeded`. The seed prints the dataset line (students, series, requests, notifications for `dev.student`); copy it for the ADR. To try a small copy first: `npm run emulators:dev`, then in another WSL terminal `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-colpool node scripts/seed-perf.ts --scale 0.05`.
+2. **Run the debug app** on your Android Studio emulator (Run from Android Studio, as in "Run the app from Android Studio"). Note the AVD name, API level and RAM, and the host's CPU and RAM. Optional: set the AVD's network to LTE (Extended controls, Cellular) and note it; see ADR 0020 §3.
+3. **Sign in** as `dev.student@calbaptist.edu`, password `demo-pass-123`.
+4. **Measure the clock skew:** with the emulator running, in one shell `adb shell date +%s%3N; date +%s%3N` (device, then host). Skew = device minus host, in ms. It is usually under a second; use that number below.
+5. **Search, 60 runs in 3 blocks of 20.** `adb logcat -c`. In the Search tab, tap weekday chips (Mon to Fri) one at a time, waiting for each result list to appear before the next tap; each tap that leaves at least one day picked is one run. Vary the days so the result sets differ. After 20 runs, force-stop and reopen the app, sign in again if asked, and do the next block. Don't use pull-to-refresh or switch tabs while timing (those aren't timed).
+6. **Save the search lines:** `adb logcat -d -s ColPoolPerf:I > perf-logcat-search.txt`.
+7. **Notifications, 60 events 12 s apart (about 12 minutes).** `adb logcat -c`. Leave the app on the Search tab (don't open Notifications: a visible tab marks arrivals read without a banner), screen on. In a second WSL terminal:
+   `cd ~/ColPool/functions && FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-colpool npm run perf:notify -- --count 60 --interval 12 --out perf-notify.csv`.
+   It prints one line per event and checks at the end that every notification arrived.
+8. **Save the banner lines:** `adb logcat -d -s ColPoolPerf:I > perf-logcat-notify.txt`. (If the file is written by Windows PowerShell as UTF-16, the report still reads it.)
+9. **Report:** `cd ~/ColPool/functions && npm run perf:report -- --logcat perf-logcat-search.txt` for search, and `npm run perf:report -- --logcat perf-logcat-notify.txt --csv perf-notify.csv --skew-ms <skew>` for notifications. Each prints n, p50, p95, max, the share under the limit, and a Markdown table. Pass: at least 95% under 3 s (search) and under 10 s (notifications).
+10. **Record:** paste the tables into the results section of ADR 0020 and on #50, with the host, AVD and skew. Rows 09.7 and 15.2 of the acceptance checklist change only after this run.
+
+`perf-*.csv` and `perf-*.txt` in `functions/` are git-ignored. A result below 95% is a finding for a follow-up Issue, not something to tune away here.
+
+**Part 2: Maps usage (#51)**
+
+1. Build the debug app with the real Places key in `local.properties` (as for the address sheet), emulators on (`emulators:dev` is enough). `adb logcat -c`.
+2. **Browse:** sign in as `dev.student`, Search (pick days, open a series, close), Notifications, Profile. Run `adb logcat -d -s ColPoolPerf:I`: no `maps` lines. The emulator terminal shows no `route-preview complete` line.
+3. **Create Series:** open the pickup address sheet, type, choose a suggestion; add one stop the same way. Expect `maps places.autocomplete` lines while typing and exactly one `maps places.fetchPlace` per chosen address.
+4. **Review** with Monday to Friday identical: the emulator terminal shows one `route-preview complete ... routesCalls=2`. Change a time, Review again: one more line. **Post:** no new line. (The emulator uses the straight-line stand-in; the count is the number of calls the real function would make.)
+5. **Export** as `dev.staff`: no `maps` lines and no `route-preview` line.
+6. Fill in the "Observed" table in ADR 0020 §5.
+7. **Console checklist, read-only** (Google Cloud console, project `colpool`): *Google Maps Platform* → *Metrics* (last 30 days, by API method); *APIs & Services* → *Enabled APIs*; *Billing* → *Budgets & alerts* ($10 project and $5 Maps, 50/90/100%, email to billing admins); *Billing* → *Reports* grouped by SKU. Change nothing. There are no daily quota caps by design (owner decision 2026-12-09, `docs/setup/firebase.md`).
+
+Agent-side, in CI: `functions/test/functions/mapsBoundary.test.ts` and the Android `MapsBoundaryTest` keep the Maps boundary (ADR 0020 §5), and `perf-report.test.ts` and `seed-perf.test.ts` cover the tooling.
+
 ### CI
 
 `.github/workflows/ci.yml` (#54) runs on every pull request and on pushes to `dev`, `staging` and `main`, on GitHub-hosted runners (free, the repo is public). It uses no secrets, has `contents: read` only, never deploys, and every action is pinned to a commit SHA.

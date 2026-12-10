@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.perf.Perf
 import io.github.ethanscottwalden.colpool.data.notifications.AppNotification
 import io.github.ethanscottwalden.colpool.ui.hosting.Header
 import kotlinx.coroutines.delay
@@ -144,6 +145,10 @@ private fun NotificationRow(n: AppNotification, isNew: Boolean, now: Long) {
 fun NotificationBannerHost(viewModel: NotificationsViewModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val n = state.banner ?: return
+    // #50: the notification id and its server createdAt, logged the first time its banner shows. Debug only.
+    LaunchedEffect(n.id) {
+        Perf.trace.event("notification banner-shown", n.id, "shownAtMs" to System.currentTimeMillis(), "createdAtMs" to (n.createdAtMillis ?: -1L))
+    }
     // Restarts for each notification, so every banner gets its full time.
     LaunchedEffect(n.id) {
         delay(BANNER_MILLIS)
