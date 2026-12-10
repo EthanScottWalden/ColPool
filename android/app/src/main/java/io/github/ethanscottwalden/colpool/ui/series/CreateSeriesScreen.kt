@@ -22,9 +22,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -108,6 +111,11 @@ object SeriesTags {
     const val StopMinutes = "series_stop_minutes"
     const val StopTimeConfirm = "series_stop_time_confirm"
     fun campusPoint(d: Direction, id: String) = "series_campus_${d.id}_$id"
+    const val CopyButton = "series_copy_button"
+    const val CopyConfirm = "series_copy_confirm"
+    const val CopyReplaceConfirm = "series_copy_replace_confirm"
+    const val CopyReplaceCancel = "series_copy_replace_cancel"
+    fun copyDay(w: SeriesWeekday) = "series_copy_day_${w.id}"
 }
 
 class CreateSeriesActions(
@@ -125,6 +133,9 @@ class CreateSeriesActions(
     val onAddStop: (SeriesWeekday, Direction) -> Unit = { _, _ -> },
     val onRemoveStop: (SeriesWeekday, Direction, Int) -> Unit = { _, _, _ -> },
     val onStopMinutes: (SeriesWeekday, Direction, Int, Int) -> Unit = { _, _, _, _ -> },
+    val onCopyDay: (SeriesWeekday, Set<SeriesWeekday>) -> Unit = { _, _ -> },
+    val onConfirmCopy: () -> Unit = {},
+    val onCancelCopy: () -> Unit = {},
     val onRetryCampusPoints: () -> Unit = {},
     val onContinue: () -> Unit = {},
 )
@@ -178,6 +189,9 @@ fun CreateSeriesScreen(
             onAddStop = { w, d -> addressSearch.startNewEntry(); pendingStop = null; stopDay = w.id; stopDir = d.id },
             onRemoveStop = viewModel::removeStop,
             onStopMinutes = viewModel::setStopMinutes,
+            onCopyDay = { w, t -> viewModel.copyDay(w, t) },
+            onConfirmCopy = viewModel::confirmCopy,
+            onCancelCopy = viewModel::cancelCopy,
             onRetryCampusPoints = viewModel::loadCampusPoints,
             onContinue = viewModel::submit,
         ),
@@ -268,6 +282,7 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
     var datePicker by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
     var timePicker by remember { mutableStateOf<Pair<SeriesWeekday, Direction>?>(null) }
     var editingStop by remember { mutableStateOf<Triple<SeriesWeekday, Direction, Int>?>(null) }
+    var copySheet by remember { mutableStateOf(false) }
     val lessCd = stringResource(R.string.series_riders_less)
     val moreCd = stringResource(R.string.series_riders_more)
     val boxErrors = state.errors.filter { it.path.isEmpty() || !SeriesErrorText.hasInlineSpot(it.path) }
@@ -352,7 +367,7 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
 
                 val active = state.activeDay?.takeIf { it in state.weekdays }
                 if (active != null) {
-                    ScheduleCard(state, active, actions, onPickTime = { w, d -> timePicker = w to d }, onEditStop = { w, d, i -> editingStop = Triple(w, d, i) })
+                    ScheduleCard(state, active, actions, onPickTime = { w, d -> timePicker = w to d }, onEditStop = { w, d, i -> editingStop = Triple(w, d, i) }, onCopy = { copySheet = true })
                 }
 
                 Button(
@@ -387,6 +402,33 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
             },
             dismissButton = { TextButton(onClick = { datePicker = null }) { Text(stringResource(R.string.series_cancel)) } },
         ) { DatePicker(pickerState) }
+    }
+
+    val copySource = state.activeDay?.takeIf { it in state.weekdays }
+    if (copySheet && copySource != null) {
+        ModalBottomSheet(onDismissRequest = { copySheet = false }) {
+            CopyDaysSheetContent(
+                source = copySource,
+                targets = state.orderedWeekdays.filter { it != copySource }.map { it to state.day(it).isSetUp },
+                onCopy = { chosen -> copySheet = false; actions.onCopyDay(copySource, chosen) },
+                onCancel = { copySheet = false },
+            )
+        }
+    }
+    state.pendingCopy?.let { p ->
+        val names = p.overwrites.map { stringResource(it.fullName) }.joinToString(", ")
+        val sourceName = stringResource(p.source.fullName)
+        AlertDialog(
+            onDismissRequest = actions.onCancelCopy,
+            title = { Text(stringResource(R.string.series_copy_replace_title)) },
+            text = { Text(stringResource(R.string.series_copy_replace_body, names, sourceName)) },
+            confirmButton = {
+                TextButton(onClick = actions.onConfirmCopy, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceConfirm)) { Text(stringResource(R.string.series_copy_replace_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = actions.onCancelCopy, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceCancel)) { Text(stringResource(R.string.series_cancel)) }
+            },
+        )
     }
 
     editingStop?.let { (w, d, i) ->
@@ -455,7 +497,7 @@ private fun PickerButton(text: String?, placeholder: String, isError: Boolean, o
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ScheduleCard(state: CreateSeriesUiState, active: SeriesWeekday, actions: CreateSeriesActions, onPickTime: (SeriesWeekday, Direction) -> Unit, onEditStop: (SeriesWeekday, Direction, Int) -> Unit) {
+private fun ScheduleCard(state: CreateSeriesUiState, active: SeriesWeekday, actions: CreateSeriesActions, onPickTime: (SeriesWeekday, Direction) -> Unit, onEditStop: (SeriesWeekday, Direction, Int) -> Unit, onCopy: () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(top = 8.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.series_schedule_title, stringResource(active.fullName)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -473,6 +515,57 @@ private fun ScheduleCard(state: CreateSeriesUiState, active: SeriesWeekday, acti
             HorizontalDivider()
             ErrorsAt(state, "days.${active.id}")
             Direction.entries.forEach { dir -> LegSection(state, active, dir, actions, onPickTime, onEditStop) }
+            if (state.weekdays.size > 1) {
+                HorizontalDivider()
+                val canCopy = state.day(active).isSetUp
+                OutlinedButton(onClick = onCopy, enabled = canCopy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(SeriesTags.CopyButton)) {
+                    Text(stringResource(R.string.series_copy_button))
+                }
+                if (!canCopy) Text(stringResource(R.string.series_copy_need_plan), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/**
+ * Day checkboxes for "copy this day" (#200): the other days the host drives. A day that already has a plan says so; the
+ * host is asked again before it is replaced. Nothing is chosen at first, so Copy stays off until a day is ticked.
+ */
+@Composable
+fun CopyDaysSheetContent(
+    source: SeriesWeekday,
+    targets: List<Pair<SeriesWeekday, Boolean>>,
+    onCopy: (Set<SeriesWeekday>) -> Unit,
+    onCancel: () -> Unit,
+    initialSelected: Set<SeriesWeekday> = emptySet(),
+) {
+    var chosen by remember { mutableStateOf(initialSelected) }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.series_copy_title, stringResource(source.fullName)), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.series_copy_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        targets.forEach { (w, hasPlan) ->
+            val on = w in chosen
+            val cd = stringResource(R.string.series_copy_day_cd, stringResource(w.fullName))
+            val planText = stringResource(R.string.series_copy_has_plan)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .toggleable(value = on, role = Role.Checkbox, onValueChange = { chosen = if (it) chosen + w else chosen - w })
+                    .semantics { contentDescription = if (hasPlan) "$cd, $planText" else cd }
+                    .testTag(SeriesTags.copyDay(w)),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = on, onCheckedChange = null)
+                Column(Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(w.fullName), style = MaterialTheme.typography.bodyLarge)
+                    if (hasPlan) Text(planText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.series_cancel)) }
+            Button(onClick = { onCopy(chosen) }, enabled = chosen.isNotEmpty(), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyConfirm)) {
+                Text(stringResource(R.string.series_copy_confirm))
+            }
         }
     }
 }

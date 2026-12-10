@@ -242,4 +242,145 @@ class CreateSeriesViewModelTest {
         vm.reset()
         assertEquals(CreateSeriesUiState().copy(), vm.state.value)
     }
+
+    // --- Copy a day's schedule (#200) ---
+
+    private val mon = SeriesWeekday.Mon
+    private val tue = SeriesWeekday.Tue
+    private val wed = SeriesWeekday.Wed
+    private val fri = SeriesWeekday.Fri
+
+    /** Monday set up with two stops and distinct times; Wed and Fri driven but empty. */
+    private fun copyVm(): CreateSeriesViewModel {
+        val vm = filledVm()
+        vm.addStop(mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.STARBUCKS, 7))
+        vm.addStop(mon, Direction.FromCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, 12))
+        vm.toggleWeekday(wed)
+        vm.toggleWeekday(fri)
+        vm.selectDay(mon)
+        return vm
+    }
+
+    @Test fun copyToEmptyDaysFillsThemAtOnce() {
+        val vm = copyVm()
+        assertTrue(vm.copyDay(mon, setOf(wed, fri)))
+        val s = vm.state.value
+        assertNull(s.pendingCopy)
+        assertEquals(s.day(mon), s.day(wed))
+        assertEquals(s.day(mon), s.day(fri))
+        assertEquals(450, s.day(wed).toCampus.departMinutes)
+        assertEquals("yeager-center", s.day(fri).fromCampus.campusPointId)
+        assertEquals(7, s.day(wed).toCampus.stops.single().minutes)
+        assertEquals(12, s.day(fri).fromCampus.stops.single().minutes)
+    }
+
+    @Test fun copyToASetUpDayAsksFirstAndChangesNothing() {
+        val vm = copyVm()
+        vm.setDepartTime(wed, Direction.ToCampus, 480)
+        val before = vm.state.value.days
+        assertFalse(vm.copyDay(mon, setOf(wed, fri)))
+        val s = vm.state.value
+        assertEquals(before, s.days)
+        assertEquals(PendingCopy(mon, listOf(wed, fri), listOf(wed)), s.pendingCopy)
+    }
+
+    @Test fun confirmReplacesSetUpDaysAndFillsTheRest() {
+        val vm = copyVm()
+        vm.setDepartTime(wed, Direction.ToCampus, 480)
+        vm.copyDay(mon, setOf(wed, fri))
+        vm.confirmCopy()
+        val s = vm.state.value
+        assertNull(s.pendingCopy)
+        assertEquals(s.day(mon), s.day(wed))
+        assertEquals(s.day(mon), s.day(fri))
+    }
+
+    @Test fun cancelLeavesEveryDayAsItWas() {
+        val vm = copyVm()
+        vm.setDepartTime(wed, Direction.ToCampus, 480)
+        val before = vm.state.value.days
+        vm.copyDay(mon, setOf(wed, fri))
+        vm.cancelCopy()
+        assertNull(vm.state.value.pendingCopy)
+        assertEquals(before, vm.state.value.days)
+    }
+
+    @Test fun confirmWithNothingPendingDoesNothing() {
+        val vm = copyVm()
+        val before = vm.state.value
+        vm.confirmCopy()
+        assertEquals(before, vm.state.value)
+    }
+
+    @Test fun copiedDaysAreEditedIndependently() {
+        val vm = copyVm()
+        vm.copyDay(mon, setOf(wed, fri))
+        vm.setDepartTime(wed, Direction.ToCampus, 540)
+        vm.removeStop(fri, Direction.ToCampus, 0)
+        vm.setStopMinutes(wed, Direction.FromCampus, 0, 30)
+        vm.addStop(mon, Direction.ToCampus, SeriesTestData.stop(SeriesTestData.GAS_STATION, 3))
+        val s = vm.state.value
+        assertEquals(450, s.day(mon).toCampus.departMinutes)
+        assertEquals(450, s.day(fri).toCampus.departMinutes)
+        assertEquals(540, s.day(wed).toCampus.departMinutes)
+        assertEquals(1, s.day(wed).toCampus.stops.size)
+        assertEquals(0, s.day(fri).toCampus.stops.size)
+        assertEquals(2, s.day(mon).toCampus.stops.size)
+        assertEquals(12, s.day(mon).fromCampus.stops.single().minutes)
+        assertEquals(12, s.day(fri).fromCampus.stops.single().minutes)
+        assertEquals(30, s.day(wed).fromCampus.stops.single().minutes)
+    }
+
+    @Test fun copyNeverTouchesAKeptDayThatIsTurnedOff() {
+        val vm = copyVm()
+        vm.setDepartTime(wed, Direction.ToCampus, 480)
+        vm.toggleWeekday(wed) // off: kept, hidden (#192)
+        val kept = vm.state.value.days.getValue(wed)
+        assertTrue(vm.copyDay(mon, setOf(wed, fri))) // wed is ignored; fri is empty so no question
+        val s = vm.state.value
+        assertEquals(kept, s.days.getValue(wed))
+        assertEquals(s.day(mon), s.day(fri))
+        assertNull(s.pendingCopy)
+    }
+
+    @Test fun aKeptDayDoesNotTriggerTheOverwriteQuestion() {
+        val vm = copyVm()
+        vm.setDepartTime(wed, Direction.ToCampus, 480)
+        vm.toggleWeekday(wed)
+        assertTrue(vm.copyDay(mon, setOf(wed, fri)))
+        assertNull(vm.state.value.pendingCopy)
+    }
+
+    @Test fun copiedDayStaysWhenTurnedOffAndOnAgain() {
+        val vm = copyVm()
+        vm.copyDay(mon, setOf(wed))
+        vm.toggleWeekday(wed)
+        vm.toggleWeekday(wed)
+        assertEquals(vm.state.value.day(mon), vm.state.value.day(wed))
+    }
+
+    @Test fun copyIgnoresTheSourceDayAndDaysNotDriven() {
+        val vm = copyVm()
+        val before = vm.state.value.days
+        assertFalse(vm.copyDay(mon, setOf(mon, tue)))
+        assertEquals(before, vm.state.value.days)
+        assertNull(vm.state.value.pendingCopy)
+        assertFalse(vm.copyDay(tue, setOf(wed))) // source not driven
+        assertEquals(before, vm.state.value.days)
+    }
+
+    @Test fun copyClearsErrorsOnReplacedDaysOnly() {
+        val vm = copyVm()
+        vm.showErrors(listOf(SeriesError("required", "days.wed.toCampus.departTime"), SeriesError("required", "days.mon.toCampus.departTime"), SeriesError("required", "vehicle")))
+        vm.copyDay(mon, setOf(wed))
+        assertEquals(listOf("days.mon.toCampus.departTime", "vehicle"), vm.state.value.errors.map { it.path })
+    }
+
+    @Test fun copiedScheduleSubmitsPerWeekday() {
+        val vm = copyVm()
+        vm.copyDay(mon, setOf(wed, fri))
+        vm.submit()
+        val sent = backend.calls.single().toString()
+        assertTrue(sent.contains("wed") && sent.contains("fri") && sent.contains("mon"))
+    }
 }
