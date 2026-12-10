@@ -148,9 +148,22 @@ class SearchViewModelTest {
 
     private fun withHosts() = backend.apply {
         matchFields = mapOf(
-            "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing"),
+            "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing", lastName = "Johnson"),
             "hostD" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Maya", year = "senior"),
         )
+    }
+
+    @Test fun cardNameIsFirstAndLastFromTheProfileAlreadyRead() {
+        withHosts()
+        val vm = vm()
+        vm.toggle(Mon)
+        assertEquals("Ava Johnson", vm.state.value.hostFullName("hostA"))
+        // A host without a last name shows the first name only; an unreadable or unknown host stays null.
+        assertEquals("Maya", vm.state.value.hostFullName("hostD"))
+        assertNull(vm.state.value.hostFullName("nobody"))
+        // Details still gets the first name only as its hint.
+        assertEquals("Ava", vm.state.value.hostNames["hostA"])
+        assertEquals(listOf("hostA", "hostD"), backend.nameReads.sorted())
     }
 
     @Test fun cardSubtitleIsYearAndMajorWhenSet() {

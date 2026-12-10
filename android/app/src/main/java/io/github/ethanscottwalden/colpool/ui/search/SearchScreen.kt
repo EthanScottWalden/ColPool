@@ -171,7 +171,7 @@ private fun Body(state: SearchUiState, actions: SearchActions) {
 private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -> Unit) {
     val res = LocalContext.current.resources
     val s = r.series
-    val host = SearchText.host(res, state.hostNames[s.hostId])
+    val host = SearchText.host(res, state.hostFullName(s.hostId))
     val distance = r.distanceTenths?.let { SearchText.distance(res, it) }
     val times = SearchRules.times(s, r.firstOpen)?.let { SearchText.times(res, r.firstOpen, it) }
     val dates = HostingText.dateRange(s.startDate, s.endDate, state.currentYear)
@@ -184,7 +184,7 @@ private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column {
-                Text(host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(host, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (subtitle != null) Text(subtitle, Modifier.testTag(SearchTags.subtitle(s.id)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (distance != null || match != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {

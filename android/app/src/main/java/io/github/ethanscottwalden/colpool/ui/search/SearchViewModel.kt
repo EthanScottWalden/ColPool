@@ -51,6 +51,13 @@ data class SearchUiState(
     /** The match percentage for one host, or null when no preference is chosen. */
     fun matchPercent(hostId: String): Int? = MatchRules.percent(prefs, hostFields[hostId])
 
+    /** The host's "<first> <last>" as Series Details shows it; first name only when the last name isn't there; null when the host isn't readable. */
+    fun hostFullName(hostId: String): String? {
+        val first = hostNames[hostId] ?: return null
+        val last = hostFields[hostId]?.lastName
+        return if (last.isNullOrBlank()) first else "$first $last"
+    }
+
     /** "Year · Major" for a result card, from the host's option ids and the loaded lists; null when neither is set or the lists aren't loaded. Never age or gender (RC-20). */
     fun hostSubtitle(hostId: String): String? {
         val f = hostFields[hostId] ?: return null

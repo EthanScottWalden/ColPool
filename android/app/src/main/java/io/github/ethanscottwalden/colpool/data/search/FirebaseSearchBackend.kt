@@ -79,11 +79,12 @@ class FirebaseSearchBackend(
             return if (days.isEmpty()) null else Commitment(days, start, end)
         }
 
-        /** Only the first name and the match fields are taken from the profile document. */
+        /** Only the names and the match fields are taken from the profile document. */
         fun parseHostFields(doc: Map<String, Any?>?): HostMatchFields? {
             if (doc == null) return null
             return HostMatchFields(
                 firstName = (doc["firstName"] as? String)?.trim()?.ifEmpty { null },
+                lastName = (doc["lastName"] as? String)?.trim()?.ifEmpty { null },
                 year = doc["year"] as? String,
                 major = doc["major"] as? String,
                 interests = (doc["interests"] as? List<*>).orEmpty().filterIsInstance<String>(),

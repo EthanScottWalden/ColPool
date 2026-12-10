@@ -9,8 +9,8 @@ data class GeoPoint(val lat: Double, val lng: Double) {
 }
 
 /**
- * What a Search card needs from an active host's profile: the first name and the fields the match formula reads (RC-21).
- * Age, gender, about me and the last name are never read here.
+ * What a Search card needs from an active host's profile: the first and last name (shown as "Hosted by <first> <last>",
+ * the same name Series Details shows) and the fields the match formula reads (RC-21). Age, gender and about me are never read here.
  */
 data class HostMatchFields(
     val firstName: String?,
@@ -18,6 +18,7 @@ data class HostMatchFields(
     val major: String? = null,
     val interests: List<String> = emptyList(),
     val traits: List<String> = emptyList(),
+    val lastName: String? = null,
 ) {
     override fun toString(): String = "HostMatchFields(redacted)"
 }

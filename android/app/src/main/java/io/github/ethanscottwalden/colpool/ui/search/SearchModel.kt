@@ -160,6 +160,7 @@ object SearchText {
 
     fun cash(res: Resources, dollars: Int): String = res.getString(R.string.search_price, dollars)
 
-    fun host(res: Resources, firstName: String?): String =
-        if (firstName == null) res.getString(R.string.search_host_unknown) else res.getString(R.string.search_hosted_by, firstName)
+    /** "Hosted by <first> <last>" ([name] is the full name), or the unknown-host line when null. */
+    fun host(res: Resources, name: String?): String =
+        if (name == null) res.getString(R.string.search_host_unknown) else res.getString(R.string.search_hosted_by, name)
 }
