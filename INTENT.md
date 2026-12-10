@@ -38,7 +38,7 @@ The plan keeps the SDD's trust boundary throughout. The app reads permitted data
 
 ## 1.3 Planning Assumptions & Scope Guardrails
 
-- **What's authoritative.** SDD v0.5 is the authoritative design. Prototype-only features are not built: copying a day's schedule, the splash screen waiting for a tap, the simulation panel, demo logins and sample data.
+- **What's authoritative.** SDD v0.5 is the authoritative design. Prototype-only features are not built: the splash screen waiting for a tap, the simulation panel, demo logins and sample data. (Copying a day's schedule was prototype-only until owner decision 2026-12-09, #200.)
 - **No open MVP questions.** Holidays (OQ-04) and notifications while away (OQ-05) have MVP answers. Holiday dates count as scheduled trips, and there are no push notifications. Agents must not build a no-class calendar, skippable dates or push notifications.
 - **Platform.** Android only and CBU only (RC-02, RC-25). Map display, GPS, in-app payments, messaging and editing a posted series stay out of scope (SDD §2.3).
 - **One environment.** The MVP uses a single Firebase project; its only users are the owner and student testers. Local development and automated tests (including CI) run on the Firebase Emulator Suite. Separate dev/staging/production projects are revisited only if ColPool goes past the MVP.
@@ -284,7 +284,7 @@ Prototype screens:
 
 Figure 2: Hosting tab.
 
-Don't build "Copy schedule to the other days," which exists only in the prototype. The prototype's miles and minutes are sample estimates, not expected values.
+"Copy schedule to the other days" is in scope (owner decision 2026-12-09, #200): copy one day to other driven days, confirm before replacing a day already set up, and validate and route each day separately. The prototype's miles and minutes are sample estimates, not expected values.
 
 ### Candidate GitHub Issues
 
@@ -777,7 +777,7 @@ Their bodies say so, and they get a `contract` label on the board. If an agent w
 | TMP-15 | Implement shared series validation, including RC-31 hosting limits | 2 | US-03; RC-12, RC-30, RC-31, RC-32 | TMP-14 | Prototype: Create Series error box ("Fix these before continuing"). Figure 2: Create Series → Review Calculated Route. |
 | TMP-16 | Implement route-preview function with the Routes API | 2 | US-04; RC-04, RC-12, RC-14, RC-28; DD-07 | TMP-15, TMP-05 | Prototype: Review Calculated Route timelines. Figure 1: Cloud Functions ↔ Routes API. |
 | TMP-17 | Implement post-series function with rechecks and host visibility | 2 | US-03, US-04; RC-01, RC-12, RC-31, RC-32; DD-06 | TMP-13, TMP-16 | Prototype: Review Calculated Route post confirmation sheet; Series Details "Your host" card. Figure 2: Review → post → Hosting. Absorbs former TMP-21. |
-| TMP-18 | Build Create Series screen | 2 | US-03; RC-05, RC-11, RC-13, RC-30; DD-10 | TMP-08, TMP-12, TMP-14 | Prototype: Create Series (pickup-spot hint, weekday schedule card, add-stop sheet and stop warning, campus-point chips), without the "Copy schedule" button. Figure 2: Hosting tab. |
+| TMP-18 | Build Create Series screen | 2 | US-03; RC-05, RC-11, RC-13, RC-30; DD-10 | TMP-08, TMP-12, TMP-14 | Prototype: Create Series (pickup-spot hint, weekday schedule card, add-stop sheet and stop warning, campus-point chips), with the "Copy schedule" action added by owner decision 2026-12-09 (#200). Figure 2: Hosting tab. |
 | TMP-19 | Build Review Calculated Route screen | 2 | US-04; DD-06; RISK-02 | TMP-16, TMP-18 | Prototype: Review Calculated Route (warning note, day tabs, timelines, post confirmation sheet). Figure 2: Create Series ↔ Review Calculated Route. |
 | TMP-20 | Build Hosting list and Hosted Series Details | 2 | US-05; RC-18, RC-29 | TMP-17 | Prototype: Hosting (list and empty state); Hosted Series Details (summary card, day tabs, timelines). Figure 2: Hosting tab. |
 | TMP-23 | Build Search screen with weekday filter and distance ranking | 3 | US-09; RC-17, RC-19, RC-26, RC-28, RC-33 | TMP-09, TMP-14, TMP-17 | Prototype: Search (day row, result cards, "Nearest first", empty state, footnote). Figure 2: Search tab. |
