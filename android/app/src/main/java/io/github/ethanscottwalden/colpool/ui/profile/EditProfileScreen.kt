@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.ui.shell.Quiet
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchSheet
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchViewModel
 
@@ -106,13 +108,20 @@ fun EditProfileContent(state: EditProfileUiState, actions: EditProfileActions, m
             Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.edit_profile_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-                FormLabel(R.string.edit_first_name)
-                NameField(state.firstName, state.firstNameInvalid, actions.onFirstName, EditProfileTags.FirstName)
-                FormLabel(R.string.edit_last_name)
-                NameField(state.lastName, state.lastNameInvalid, actions.onLastName, EditProfileTags.LastName)
+                // First and last name side by side (Q-05). Each keeps its own label and error text.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FormLabel(R.string.edit_first_name)
+                        NameField(state.firstName, state.firstNameInvalid, actions.onFirstName, EditProfileTags.FirstName)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FormLabel(R.string.edit_last_name)
+                        NameField(state.lastName, state.lastNameInvalid, actions.onLastName, EditProfileTags.LastName)
+                    }
+                }
 
                 FormLabel(R.string.edit_address_label)
-                OutlinedButton(onClick = actions.onChooseAddress, modifier = Modifier.fillMaxWidth().testTag(EditProfileTags.Address)) {
+                OutlinedButton(onClick = actions.onChooseAddress, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(EditProfileTags.Address)) {
                     Text(state.address?.text ?: stringResource(R.string.onboarding_address_placeholder), Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
                 }
                 Text(stringResource(R.string.onboarding_address_private), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -131,9 +140,9 @@ fun EditProfileContent(state: EditProfileUiState, actions: EditProfileActions, m
 
                 if (state.saveFailed) FormErrorText(stringResource(R.string.edit_save_error))
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = actions.onCancel, Modifier.weight(1f).testTag(EditProfileTags.Cancel)) { Text(stringResource(R.string.edit_cancel)) }
+                    OutlinedButton(onClick = actions.onCancel, Modifier.weight(1f).heightIn(min = 48.dp).testTag(EditProfileTags.Cancel), colors = Quiet.colors(), border = Quiet.border()) { Text(stringResource(R.string.edit_cancel)) }
                     // Disabled while the form is invalid, nothing changed, or a save is running.
-                    Button(onClick = actions.onSave, enabled = state.canSave, modifier = Modifier.weight(1f).testTag(EditProfileTags.Save)) {
+                    Button(onClick = actions.onSave, enabled = state.canSave, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(EditProfileTags.Save)) {
                         Text(stringResource(if (state.saving) R.string.edit_saving else if (state.saveFailed) R.string.session_retry else R.string.edit_save))
                     }
                 }

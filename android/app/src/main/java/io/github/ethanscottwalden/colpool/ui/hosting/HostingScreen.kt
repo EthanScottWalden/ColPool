@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import io.github.ethanscottwalden.colpool.ui.shell.EmptyState
 import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
 import io.github.ethanscottwalden.colpool.ui.shell.PersonAvatar
+import io.github.ethanscottwalden.colpool.ui.shell.Quiet
 import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import io.github.ethanscottwalden.colpool.ui.shell.reportsHeaderHeight
 import androidx.compose.material3.FilledTonalButton
@@ -299,7 +300,7 @@ private fun Details(state: HostingUiState, s: HostedSeries, actions: HostingActi
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag(HostingTags.day(w)).semantics {
                         contentDescription = if (used) "$name, $openText" else unusedCd
                     },
-                    role = Role.Tab,
+                    role = Role.Tab, markAvailability = true,
                 )
             }
         }
@@ -459,7 +460,8 @@ private fun RequestRow(r: IncomingRequest, s: HostedSeries, requests: HostReques
                     OutlinedButton(
                         onClick = { actions.onAskDecline(r.id, r.riderId, w) }, enabled = !requests.busy,
                         modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).testTag(HostingTags.decline(r.id, w)).semantics { contentDescription = declineCd },
-                    ) { Text(stringResource(R.string.host_decline), Modifier.clearAndSetSemantics {}) }
+                        colors = Quiet.colors(), border = Quiet.border(!requests.busy),
+                    ) { Text(stringResource(R.string.host_decline), Modifier.clearAndSetSemantics {}, fontWeight = FontWeight.Normal) }
                 }
             }
             if (HostBulkRules.canBulk(r)) BulkControls(r, name, requests, actions)
@@ -540,8 +542,8 @@ private fun BulkSheet(c: BulkConfirm, requests: HostRequestsUiState, actions: Ho
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetConfirm),
                     colors = if (c.accept) ButtonDefaults.buttonColors() else ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 ) { Text(stringResource(if (c.accept) R.string.host_bulk_accept_confirm else R.string.host_bulk_decline_confirm, n)) }
-                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
-                    Text(stringResource(R.string.host_bulk_keep))
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep), colors = Quiet.colors(), border = Quiet.border(!requests.busy)) {
+                    Text(stringResource(R.string.host_bulk_keep), fontWeight = FontWeight.Normal)
                 }
             }
         }
@@ -577,8 +579,8 @@ private fun ConfirmSheet(c: HostConfirm, requests: HostRequestsUiState, actions:
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetConfirm),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 ) { Text(if (decline) stringResource(R.string.host_decline_confirm, day) else stringResource(R.string.host_remove_from, day)) }
-                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
-                    Text(if (decline) stringResource(R.string.host_decline_keep) else stringResource(R.string.host_remove_keep, first))
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep), colors = Quiet.colors(), border = Quiet.border(!requests.busy)) {
+                    Text(if (decline) stringResource(R.string.host_decline_keep) else stringResource(R.string.host_remove_keep, first), fontWeight = FontWeight.Normal)
                 }
             }
         }
@@ -610,8 +612,8 @@ private fun CancelSheet(requests: HostRequestsUiState, actions: HostingActions) 
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetConfirm),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 ) { Text(stringResource(R.string.host_cancel_confirm)) }
-                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep)) {
-                    Text(stringResource(R.string.host_cancel_keep))
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !requests.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(HostingTags.SheetKeep), colors = Quiet.colors(), border = Quiet.border(!requests.busy)) {
+                    Text(stringResource(R.string.host_cancel_keep), fontWeight = FontWeight.Normal)
                 }
             }
         }

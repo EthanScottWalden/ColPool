@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -110,7 +111,7 @@ fun AuthContent(
 
                 if (signUp) {
                     Row(
-                        Modifier.fillMaxWidth().toggleable(value = state.consent, role = Role.Checkbox, onValueChange = actions.onConsent),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(value = state.consent, role = Role.Checkbox, onValueChange = actions.onConsent),
                         verticalAlignment = Alignment.Top,
                     ) {
                         Checkbox(checked = state.consent, onCheckedChange = null, modifier = Modifier.padding(12.dp))
@@ -120,6 +121,14 @@ fun AuthContent(
                 }
 
                 state.formError?.let { Banner(stringResource(formErrorRes(it)), state.formErrorDetail) }
+
+                Text(
+                    stringResource(R.string.auth_no_password_reset),
+                    Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
 
                 Button(onClick = actions.onSubmit, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                     Text(
@@ -132,13 +141,6 @@ fun AuthContent(
                         ),
                     )
                 }
-                Text(
-                    stringResource(R.string.auth_no_password_reset),
-                    Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
             }
         }
     }
@@ -168,10 +170,10 @@ private fun Field(
         onValueChange = onChange,
         modifier = modifier,
         label = { Text(stringResource(label)) },
-        placeholder = hint?.let { { Text(stringResource(it)) } },
         singleLine = true,
         isError = error,
-        supportingText = if (error) ({ Text(stringResource(errorRes)) }) else null,
+        // The format hint stays visible (a placeholder only shows while the field is focused and empty).
+        supportingText = if (error) ({ Text(stringResource(errorRes)) }) else hint?.let { { Text(stringResource(it)) } },
         visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard),
     )

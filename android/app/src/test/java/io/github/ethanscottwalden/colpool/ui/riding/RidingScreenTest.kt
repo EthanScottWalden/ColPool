@@ -41,6 +41,17 @@ class RidingScreenTest {
         assertEquals("s2_me", opened)
     }
 
+    @Test fun nextStepShowsOnceAnyDayIsAcceptedAndHasNoPaymentWording() {
+        details(RidingStates.details())
+        composeRule.onNodeWithTag(RidingTags.NextStep).assertIsDisplayed()
+        composeRule.onNodeWithText("You’re in! Meet Priya at the pickup spot.").assertIsDisplayed()
+    }
+
+    @Test fun nextStepIsHiddenWhileEverythingIsPending() {
+        details(RidingStates.details(request = request("s3", 1_000, "thu" to "pending"), active = SeriesWeekday.Thu))
+        composeRule.onNodeWithTag(RidingTags.NextStep).assertDoesNotExist()
+    }
+
     @Test fun emptyState() {
         composeRule.setContent { ColPoolTheme { RidingListContent(RidingStates.empty(), RidingActions()) } }
         composeRule.onNodeWithTag(RidingTags.Empty).assertIsDisplayed()

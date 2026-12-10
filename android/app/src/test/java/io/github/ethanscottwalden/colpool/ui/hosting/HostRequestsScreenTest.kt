@@ -105,7 +105,7 @@ class HostRequestsScreenTest {
 
     @Test fun requesterProfileShowsFilledFieldsOnly() {
         composeRule.setContent { ColPoolTheme { RequesterProfileContent(RequesterProfileState("maya", HostRequestsTestData.MAYA, true), DetailsTestData.OPTIONS, {}) } }
-        composeRule.onNodeWithText("Requester").assertExists()
+        composeRule.onNodeWithText("Profile").assertExists()
         composeRule.onNodeWithText("Maya Okafor").assertExists()
         composeRule.onNodeWithText("Junior").assertExists()
         composeRule.onNodeWithText("Nursing").assertExists()
