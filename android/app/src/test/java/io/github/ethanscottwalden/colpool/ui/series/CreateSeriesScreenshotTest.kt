@@ -96,4 +96,36 @@ class CreateSeriesScreenshotTest {
         val s = SeriesTestData.filled().let { it.copy(weekdays = it.weekdays + SeriesWeekday.Fri, days = it.days + (SeriesWeekday.Fri to DayForm()) + (SeriesWeekday.Tue to it.day(SeriesWeekday.Mon)), activeDay = SeriesWeekday.Mon) }
         shoot("day_selection", s)
     }
+
+    /** Monday filled in (with a stop), Wednesday and Friday driven; the "copy this day" action sits under the schedule. */
+    @Config(sdk = [36], qualifiers = "w360dp-h2000dp-xxhdpi", application = Application::class)
+    @Test fun copyAction() = shoot("copy_action", copyState())
+
+    /** Just after a copy: the message under the copy button (also announced by TalkBack). */
+    @Config(sdk = [36], qualifiers = "w360dp-h2000dp-xxhdpi", application = Application::class)
+    @Test fun copyDone() = shoot("copy_done", copyState().copy(copyNote = CopyNote(SeriesWeekday.Wed, listOf(SeriesWeekday.Mon, SeriesWeekday.Fri))))
+
+    private fun copyState() = SeriesTestData.filled().let {
+        it.copy(weekdays = it.weekdays + SeriesWeekday.Fri, days = it.days + (SeriesWeekday.Fri to DayForm()), activeDay = SeriesWeekday.Wed)
+    }
+
+    /** The day picker: Wednesday is being copied; Monday already has a plan (not ticked), Friday is empty and ticked. */
+    @Test fun copyDayPicker() {
+        composeRule.setContent {
+            ColPoolTheme {
+                Surface {
+                    CopyDaysSheetContent(
+                        source = SeriesWeekday.Wed,
+                        targets = listOf(SeriesWeekday.Mon to true, SeriesWeekday.Fri to false),
+                        onCopy = {}, onCancel = {}, initialSelected = setOf(SeriesWeekday.Fri),
+                    )
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/create_series_copy_day_picker.png")
+    }
+
+    /** Monday already has its own plan, so the host is asked before it is replaced. */
+    @Test fun copyReplaceConfirmation() =
+        shoot("copy_replace_confirm", copyState().copy(pendingCopy = PendingCopy(SeriesWeekday.Wed, listOf(SeriesWeekday.Mon, SeriesWeekday.Fri), listOf(SeriesWeekday.Mon))))
 }

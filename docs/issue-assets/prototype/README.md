@@ -6,7 +6,7 @@ These screenshots come from the interactive UI/UX prototype (SDD §6.2, https://
 
 - Names, addresses, majors, miles, minutes and export rows are **sample data**. The majors list shown is a placeholder; the real CBU list will be supplied before it is implemented.
 - Campus-point locations in the prototype are approximate.
-- The prototype-only "Copy schedule to the other days" button has been hidden from `17-create-series.png`; do not build it.
+- The "Copy schedule to the other days" button has been hidden from `17-create-series.png`. It is in scope as designed in #200 (owner decision 2026-12-09): copy to other driven days, with a confirmation before replacing a day already set up. Build it per that Issue, not per the old prototype button.
 - The prototype's demo side panel (sample logins, "Skip in", "Simulate other students") is not shown and is not part of the app.
 - The export table on `27-export-results.png` is an on-screen preview only. The deliverable is the CSV file.
 - Long screens were captured at full scroll height, so they are taller than a real phone screen.

@@ -237,7 +237,7 @@ User-facing text uses these domain terms and never exposes database or code name
 - Profile pictures, video, music, animations or themes
 - Password reset or email verification
 - Driver verification of any kind
-- Prototype-only features: copy schedule to other days, splash tap-to-continue, simulation panel, demo logins, sample data
+- Prototype-only features: splash tap-to-continue, simulation panel, demo logins, sample data
 
 ## 14. Unresolved policy questions — do not guess
 

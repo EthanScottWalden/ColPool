@@ -176,6 +176,17 @@
     <string name="series_day_driving">driving</string>
     <string name="series_day_done">done</string>
     <string name="series_day_todo">to do</string>
+    <string name="series_copy_button">Copy this day to other days</string>
+    <string name="series_copy_need_plan">Fill in this day first, then you can copy it to your other days.</string>
+    <string name="series_copy_title">Copy %1$s to</string>
+    <string name="series_copy_hint">Copies both times, both campus points and any stops. You can still change each day afterward.</string>
+    <string name="series_copy_day_cd">Copy to %1$s</string>
+    <string name="series_copy_has_plan">already has a plan</string>
+    <string name="series_copy_done">Copied %1$s to %2$s.</string>
+    <string name="series_copy_confirm">Copy</string>
+    <string name="series_copy_replace_title">Replace this plan?</string>
+    <string name="series_copy_replace_body">%1$s already has its own plan. Copying %2$s will replace it.</string>
+    <string name="series_copy_replace_confirm">Replace and copy</string>
     <string name="series_schedule_title">%1$s schedule</string>
     <string name="series_to_campus">To campus</string>
     <string name="series_from_campus">Back to pickup spot</string>

@@ -75,15 +75,52 @@ class CreateSeriesViewModel(
             val left = s.weekdays - w
             // Unselecting only hides the day: its times and stops stay in [days] and come back on reselect (#192).
             s.copy(
+                copyNote = null,
                 weekdays = left,
                 activeDay = if (s.activeDay == w) SeriesWeekday.entries.firstOrNull { it in left } else s.activeDay,
             )
         } else {
-            s.copy(weekdays = s.weekdays + w, days = if (w in s.days) s.days else s.days + (w to DayForm()), activeDay = w)
+            s.copy(copyNote = null, weekdays = s.weekdays + w, days = if (w in s.days) s.days else s.days + (w to DayForm()), activeDay = w)
         }
     }
 
-    fun selectDay(w: SeriesWeekday) = _state.update { if (w in it.weekdays) it.copy(activeDay = w) else it }
+    /**
+     * Copies [source]'s times, campus points and stops to the other chosen days (#200). Only days the host drives are
+     * targets; a day turned off (kept by #192) is never touched. Days with their own setup are not replaced until
+     * [confirmCopy]: this sets [CreateSeriesUiState.pendingCopy] instead. Empty days fill in at once.
+     * Returns true when the copy happened now.
+     */
+    fun copyDay(source: SeriesWeekday, targets: Collection<SeriesWeekday>): Boolean {
+        val s = _state.value
+        if (source !in s.weekdays) return false
+        val chosen = s.orderedWeekdays.filter { it in targets && it != source }
+        if (chosen.isEmpty()) return false
+        val overwrites = chosen.filter { s.day(it).isSetUp }
+        if (overwrites.isNotEmpty()) {
+            _state.update { it.copy(pendingCopy = PendingCopy(source, chosen, overwrites)) }
+            return false
+        }
+        applyCopy(source, chosen)
+        return true
+    }
+
+    /** The host said yes to replacing the set-up days. */
+    fun confirmCopy() {
+        val p = _state.value.pendingCopy ?: return
+        _state.update { it.copy(pendingCopy = null) }
+        applyCopy(p.source, p.targets)
+    }
+
+    fun cancelCopy() = _state.update { it.copy(pendingCopy = null) }
+
+    // Days are immutable values, so each target gets its own independent copy of the source (editing one never changes another).
+    private fun applyCopy(source: SeriesWeekday, targets: List<SeriesWeekday>) =
+        edit(*targets.map { "days.${it.id}" }.toTypedArray()) { s ->
+            val from = s.day(source)
+            s.copy(days = s.days + targets.map { it to from }, copyNote = CopyNote(source, targets))
+        }
+
+    fun selectDay(w: SeriesWeekday) = _state.update { if (w in it.weekdays) it.copy(activeDay = w, copyNote = null) else it }
 
     private fun editLeg(w: SeriesWeekday, d: Direction, clear: String, block: (LegForm) -> LegForm) {
         val base = "days.${w.id}.${d.id}"
