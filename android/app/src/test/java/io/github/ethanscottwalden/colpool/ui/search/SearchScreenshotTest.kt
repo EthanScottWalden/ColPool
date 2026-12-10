@@ -34,8 +34,8 @@ class SearchScreenshotTest {
         return SearchUiState(picked = picked, load = load, results = results, hostNames = names, currentYear = 2026,
             options = io.github.ethanscottwalden.colpool.ui.profile.SeededOptions.ALL,
             hostFields = mapOf(
-                "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing"),
-                "hostC" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Jamal", year = "senior"),
+                "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing", lastName = "Johnson"),
+                "hostC" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Jamal", year = "senior", lastName = "Hernandez-Montgomery-Featherstonehaugh"),
             ),
         )
     }
@@ -60,8 +60,8 @@ class SearchScreenshotTest {
         SearchContent(SearchUiState(picked = picked, load = SearchLoad.Loaded, results = results, hostNames = names, currentYear = 2026,
             options = io.github.ethanscottwalden.colpool.ui.profile.SeededOptions.ALL,
             hostFields = mapOf(
-                "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing"),
-                "hostC" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Jamal", year = "senior"),
+                "hostA" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Ava", year = "junior", major = "nursing", lastName = "Johnson"),
+                "hostC" to io.github.ethanscottwalden.colpool.data.search.HostMatchFields("Jamal", year = "senior", lastName = "Hernandez-Montgomery-Featherstonehaugh"),
             ),
         ), SearchActions())
     }
