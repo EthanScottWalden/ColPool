@@ -5,10 +5,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import com.github.takahirom.roborazzi.captureRoboImage
-import io.github.ethanscottwalden.colpool.R
 import io.github.ethanscottwalden.colpool.data.places.AddressSuggestion
 import io.github.ethanscottwalden.colpool.data.series.SeriesError
-import io.github.ethanscottwalden.colpool.ui.address.AddressSearchContent
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchState
 import io.github.ethanscottwalden.colpool.ui.profile.OptionsStatus
 import io.github.ethanscottwalden.colpool.ui.series.SeriesTestData.TODAY
@@ -62,33 +60,35 @@ class CreateSeriesScreenshotTest {
         shoot("errors", s)
     }
 
-    @Test fun addStopSheet() {
-        val state = AddressSearchState(
-            query = "Starbucks",
-            suggestions = listOf(
-                AddressSuggestion("p1", "Starbucks", "3750 University Ave, Riverside, CA"),
-                AddressSuggestion("p2", "Starbucks", "Magnolia Ave, Riverside, CA"),
-            ),
-        )
+    private val stopSuggestions = AddressSearchState(
+        query = "Starbucks",
+        suggestions = listOf(
+            AddressSuggestion("p1", "Starbucks", "3750 University Ave, Riverside, CA"),
+            AddressSuggestion("p2", "Starbucks", "Magnolia Ave, Riverside, CA"),
+        ),
+    )
+
+    private fun shootStopSheet(name: String, editing: Boolean, draft: StopSheetDraft, search: AddressSearchState) {
         composeRule.setContent {
             ColPoolTheme {
-                Surface {
-                    AddressSearchContent("Add a stop", state, {}, {}, {}, notice = { AddStopNotice() })
-                }
+                Surface { StopSheetContent(editing, draft, search, {}, {}, {}, {}, if (editing) ({}) else null, {}) }
             }
         }
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/create_series_add_stop_sheet.png")
+        composeRule.onRoot().captureRoboImage("src/test/screenshots/create_series_$name.png")
     }
 
-    /** A place has been chosen and its minutes are being edited, before the stop is added. */
-    @Test fun stopTimeAfterPlaceChosen() {
-        composeRule.setContent {
-            ColPoolTheme {
-                Surface { StopTimeDialog(SeriesTestData.STARBUCKS.text, 5, R.string.series_stop_add_confirm, {}, {}) }
-            }
-        }
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/create_series_stop_time_dialog.png")
-    }
+    /** The empty add-stop sheet: no place yet, so "Add stop" is disabled. */
+    @Config(sdk = [36], qualifiers = "w360dp-h1100dp-xxhdpi", application = Application::class)
+    @Test fun addStopSheet() = shootStopSheet("add_stop_sheet", false, StopSheetDraft.forNew(), stopSuggestions)
+
+    /** A place has been picked and the minutes are valid: "Add stop" is enabled. */
+    @Config(sdk = [36], qualifiers = "w360dp-h1100dp-xxhdpi", application = Application::class)
+    @Test fun addStopSheetFilled() =
+        shootStopSheet("add_stop_sheet_filled", false, StopSheetDraft(SeriesTestData.STARBUCKS, "5"), AddressSearchState(query = SeriesTestData.STARBUCKS.text, selected = SeriesTestData.STARBUCKS))
+
+    /** Editing an added stop: pre-filled, with Save, Cancel and "Remove this stop". */
+    @Config(sdk = [36], qualifiers = "w360dp-h1100dp-xxhdpi", application = Application::class)
+    @Test fun editStopSheet() = shootStopSheet("edit_stop_sheet", true, StopSheetDraft.forStop(SeriesTestData.stop(minutes = 8)), AddressSearchState())
 
     /** Day selection chips and the separate "Edit a day's plan" buttons, Tuesday is turned off but keeps its setup (hidden). */
     @Config(sdk = [36], qualifiers = "w360dp-h1500dp-xxhdpi", application = Application::class)

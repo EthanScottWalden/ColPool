@@ -1,7 +1,11 @@
 package io.github.ethanscottwalden.colpool.ui.series
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertTextContains
+import io.github.ethanscottwalden.colpool.ui.address.AddressSearchState
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -69,13 +73,48 @@ class CreateSeriesScreenTest {
         composeRule.onNodeWithTag(SeriesTags.ErrorBox).assertIsDisplayed()
     }
 
-    @Test fun stopTimeCanBeChangedOnAnAddedStop() {
-        var changed: List<Any>? = null
-        show(SeriesTestData.filled(), CreateSeriesActions(onStopMinutes = { w, d, i, m -> changed = listOf(w, d, i, m) }))
-        composeRule.onNodeWithTag(SeriesTags.changeStopTime(Direction.ToCampus, 0)).performScrollTo().performClick()
-        composeRule.onNodeWithTag(SeriesTags.StopMinutes).performTextReplacement("20")
-        composeRule.onNodeWithTag(SeriesTags.StopTimeConfirm).performClick()
-        assertEquals(listOf(SeriesWeekday.Wed, Direction.ToCampus, 0, 20), changed)
+    @Test fun tappingEditOnAnAddedStopOpensItsSheet() {
+        var opened: List<Any>? = null
+        show(SeriesTestData.filled(), CreateSeriesActions(onEditStop = { w, d, i -> opened = listOf(w, d, i) }))
+        composeRule.onNodeWithTag(SeriesTags.editStop(Direction.ToCampus, 0)).performScrollTo().performClick()
+        assertEquals(listOf(SeriesWeekday.Wed, Direction.ToCampus, 0), opened)
+    }
+
+    private fun showSheet(draft: StopSheetDraft, editing: Boolean, onConfirm: () -> Unit = {}, onRemove: (() -> Unit)? = null, onCancel: () -> Unit = {}) =
+        composeRule.setContent {
+            ColPoolTheme {
+                var d by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(draft) }
+                StopSheetContent(editing, d, AddressSearchState(), {}, {}, { d = d.withMinutesText(it) }, onConfirm, onRemove, onCancel)
+            }
+        }
+
+    @Test fun addButtonIsOffUntilAPlaceIsChosen() {
+        showSheet(StopSheetDraft.forNew(), editing = false)
+        composeRule.onNodeWithTag(SeriesTags.StopConfirm).assertIsNotEnabled()
+    }
+
+    @Test fun addButtonEnabledOnceAPlaceIsChosenAndTurnsOffWhenMinutesAreCleared() {
+        showSheet(StopSheetDraft(SeriesTestData.STARBUCKS, "5"), editing = false)
+        composeRule.onNodeWithTag(SeriesTags.StopConfirm).assertIsEnabled()
+        composeRule.onNodeWithTag(SeriesTags.StopMinutes).performTextReplacement("")
+        composeRule.onNodeWithTag(SeriesTags.StopConfirm).assertIsNotEnabled()
+        composeRule.onNodeWithTag(SeriesTags.StopMinutes).performTextReplacement("120")
+        composeRule.onNodeWithTag(SeriesTags.StopConfirm).assertIsEnabled()
+    }
+
+    @Test fun editSheetOffersSaveCancelAndRemove() {
+        var confirmed = 0; var removed = 0; var cancelled = 0
+        showSheet(StopSheetDraft.forStop(SeriesTestData.stop(minutes = 9)), editing = true, { confirmed++ }, { removed++ }, { cancelled++ })
+        composeRule.onNodeWithTag(SeriesTags.StopMinutes).assertTextContains("9")
+        composeRule.onNodeWithTag(SeriesTags.StopRemove).performScrollTo().performClick()
+        composeRule.onNodeWithTag(SeriesTags.StopCancel).performScrollTo().performClick()
+        composeRule.onNodeWithTag(SeriesTags.StopConfirm).performScrollTo().performClick()
+        assertEquals(listOf(1, 1, 1), listOf(confirmed, removed, cancelled))
+    }
+
+    @Test fun addSheetHasNoRemoveButton() {
+        showSheet(StopSheetDraft.forNew(), editing = false)
+        composeRule.onNodeWithTag(SeriesTags.StopRemove).assertDoesNotExist()
     }
 
     @Test fun unselectedDayCannotBeEdited() {

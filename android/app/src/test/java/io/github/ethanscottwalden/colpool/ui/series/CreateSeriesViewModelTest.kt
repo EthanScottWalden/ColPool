@@ -98,6 +98,37 @@ class CreateSeriesViewModelTest {
         assertTrue(SeriesChecks.run(vm.state.value, TODAY).any { it.path == "days.wed.toCampus.campusPointId" })
     }
 
+    @Test fun editStopChangesPlaceMinutesOrBothInOneStep() {
+        val vm = filledVm()
+        val mon = SeriesWeekday.Mon
+        val d = Direction.ToCampus
+        vm.addStop(mon, d, SeriesTestData.stop(SeriesTestData.STARBUCKS, 5))
+        vm.addStop(mon, d, SeriesTestData.stop(SeriesTestData.GAS_STATION, 3))
+        // Place only.
+        vm.editStop(mon, d, 0, StopForm(SeriesTestData.GAS_STATION, 5))
+        assertEquals(StopForm(SeriesTestData.GAS_STATION, 5), vm.state.value.day(mon).toCampus.stops[0])
+        // Minutes only.
+        vm.editStop(mon, d, 0, StopForm(SeriesTestData.GAS_STATION, 20))
+        assertEquals(StopForm(SeriesTestData.GAS_STATION, 20), vm.state.value.day(mon).toCampus.stops[0])
+        // Both.
+        vm.editStop(mon, d, 0, StopForm(SeriesTestData.STARBUCKS, 45))
+        assertEquals(StopForm(SeriesTestData.STARBUCKS, 45), vm.state.value.day(mon).toCampus.stops[0])
+        // The other stop, the order and the count are untouched; out-of-range minutes clamp; a bad index changes nothing.
+        assertEquals(StopForm(SeriesTestData.GAS_STATION, 3), vm.state.value.day(mon).toCampus.stops[1])
+        vm.editStop(mon, d, 1, StopForm(SeriesTestData.STARBUCKS, 500))
+        assertEquals(120, vm.state.value.day(mon).toCampus.stops[1].minutes)
+        val before = vm.state.value.day(mon).toCampus.stops
+        vm.editStop(mon, d, 7, StopForm(SeriesTestData.STARBUCKS, 1))
+        assertEquals(before, vm.state.value.day(mon).toCampus.stops)
+    }
+
+    @Test fun editedStopsAreCopiedWithTheSchedule() {
+        val vm = filledVm()
+        vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop())
+        vm.editStop(SeriesWeekday.Mon, Direction.ToCampus, 0, StopForm(SeriesTestData.GAS_STATION, 11))
+        assertEquals(listOf(StopForm(SeriesTestData.GAS_STATION, 11)), vm.state.value.day(SeriesWeekday.Mon).toCampus.stops)
+    }
+
     @Test fun stopMinutesChangeAfterTheStopIsAdded() {
         val vm = filledVm()
         vm.addStop(SeriesWeekday.Mon, Direction.ToCampus, SeriesTestData.stop(minutes = 5))

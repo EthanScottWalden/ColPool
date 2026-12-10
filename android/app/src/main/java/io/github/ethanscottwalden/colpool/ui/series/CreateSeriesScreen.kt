@@ -86,6 +86,7 @@ import io.github.ethanscottwalden.colpool.data.places.SelectedAddress
 import io.github.ethanscottwalden.colpool.data.series.CampusPoint
 import io.github.ethanscottwalden.colpool.data.series.SeriesError
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchSheet
+import io.github.ethanscottwalden.colpool.ui.shell.Quiet
 import io.github.ethanscottwalden.colpool.ui.address.AddressSearchViewModel
 import io.github.ethanscottwalden.colpool.ui.profile.FormErrorText
 import io.github.ethanscottwalden.colpool.ui.profile.FormLabel
@@ -107,9 +108,12 @@ object SeriesTags {
     fun addStop(d: Direction) = "series_add_stop_${d.id}"
     fun depart(d: Direction) = "series_depart_${d.id}"
     fun editDay(w: SeriesWeekday) = "series_edit_day_${w.id}"
-    fun changeStopTime(d: Direction, index: Int) = "series_change_stop_time_${d.id}_$index"
+    fun editStop(d: Direction, index: Int) = "series_edit_stop_${d.id}_$index"
     const val StopMinutes = "series_stop_minutes"
-    const val StopTimeConfirm = "series_stop_time_confirm"
+    const val StopPlace = "series_stop_place"
+    const val StopConfirm = "series_stop_confirm"
+    const val StopCancel = "series_stop_cancel"
+    const val StopRemove = "series_stop_remove"
     fun campusPoint(d: Direction, id: String) = "series_campus_${d.id}_$id"
     const val CopyButton = "series_copy_button"
     const val CopyConfirm = "series_copy_confirm"
@@ -134,7 +138,7 @@ class CreateSeriesActions(
     val onCampusPoint: (SeriesWeekday, Direction, String) -> Unit = { _, _, _ -> },
     val onAddStop: (SeriesWeekday, Direction) -> Unit = { _, _ -> },
     val onRemoveStop: (SeriesWeekday, Direction, Int) -> Unit = { _, _, _ -> },
-    val onStopMinutes: (SeriesWeekday, Direction, Int, Int) -> Unit = { _, _, _, _ -> },
+    val onEditStop: (SeriesWeekday, Direction, Int) -> Unit = { _, _, _ -> },
     val onCopyDay: (SeriesWeekday, Set<SeriesWeekday>) -> Unit = { _, _ -> },
     val onConfirmCopy: () -> Unit = {},
     val onCancelCopy: () -> Unit = {},
@@ -145,7 +149,7 @@ class CreateSeriesActions(
 /** Which address the open search sheet is for. */
 private sealed interface SheetTarget {
     data object Pickup : SheetTarget
-    data class Stop(val day: SeriesWeekday, val dir: Direction) : SheetTarget
+    data class Stop(val day: SeriesWeekday, val dir: Direction, val index: Int?) : SheetTarget
 }
 
 /**
@@ -163,9 +167,10 @@ fun CreateSeriesScreen(
     var sheetPickup by rememberSaveable { mutableStateOf(false) }
     var stopDay by rememberSaveable { mutableStateOf<String?>(null) }
     var stopDir by rememberSaveable { mutableStateOf<String?>(null) }
-    // The place chosen in the sheet; its minutes are set next, then the stop is added (#192).
-    var pendingStop by remember { mutableStateOf<SelectedAddress?>(null) }
-    val stopTarget = SeriesWeekday.fromId(stopDay)?.let { d -> Direction.fromId(stopDir)?.let { SheetTarget.Stop(d, it) } }
+    // The stop being edited, or null when adding (#247).
+    var stopIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    val stopTarget = SeriesWeekday.fromId(stopDay)?.let { d -> Direction.fromId(stopDir)?.let { SheetTarget.Stop(d, it, stopIndex) } }
+    fun closeStop() { stopDay = null; stopDir = null; stopIndex = null }
 
     LaunchedEffect(Unit) { if (state.campusStatus != OptionsStatus.Loaded) viewModel.loadCampusPoints() }
     LaunchedEffect(state.reviewDraftId) {
@@ -188,9 +193,9 @@ fun CreateSeriesScreen(
             onSelectDay = viewModel::selectDay,
             onDepartTime = viewModel::setDepartTime,
             onCampusPoint = viewModel::setCampusPoint,
-            onAddStop = { w, d -> addressSearch.startNewEntry(); pendingStop = null; stopDay = w.id; stopDir = d.id },
+            onAddStop = { w, d -> addressSearch.startNewEntry(); stopIndex = null; stopDay = w.id; stopDir = d.id },
+            onEditStop = { w, d, i -> addressSearch.startNewEntry(); stopIndex = i; stopDay = w.id; stopDir = d.id },
             onRemoveStop = viewModel::removeStop,
-            onStopMinutes = viewModel::setStopMinutes,
             onCopyDay = { w, t -> viewModel.copyDay(w, t) },
             onConfirmCopy = viewModel::confirmCopy,
             onCancelCopy = viewModel::cancelCopy,
@@ -207,68 +212,26 @@ fun CreateSeriesScreen(
             notice = { PublicPlaceNote(stringResource(R.string.series_pickup_hint)) },
         )
     }
-    if (stopTarget != null && pendingStop == null) {
-        AddressSearchSheet(
-            title = stringResource(R.string.series_add_stop_title),
+    if (stopTarget != null) {
+        val index = stopTarget.index
+        val existing = index?.let { state.day(stopTarget.day).leg(stopTarget.dir).stops.getOrNull(it) }
+        if (index != null && existing == null) LaunchedEffect(Unit) { closeStop() } else StopSheet(
+            existing = existing,
             viewModel = addressSearch,
-            onConfirm = { pendingStop = it },
-            onDismiss = { stopDay = null; stopDir = null },
-            notice = { AddStopNotice() },
-        )
-    }
-    val place = pendingStop
-    if (stopTarget != null && place != null) {
-        StopTimeDialog(
-            place = place.text, initialMinutes = DEFAULT_STOP_MINUTES, confirmLabel = R.string.series_stop_add_confirm,
-            onConfirm = { viewModel.addStop(stopTarget.day, stopTarget.dir, StopForm(place, it)); pendingStop = null; stopDay = null; stopDir = null },
-            onDismiss = { pendingStop = null; stopDay = null; stopDir = null },
+            onConfirm = { stop ->
+                if (index == null) viewModel.addStop(stopTarget.day, stopTarget.dir, stop) else viewModel.editStop(stopTarget.day, stopTarget.dir, index, stop)
+                closeStop()
+            },
+            onRemove = index?.let { { viewModel.removeStop(stopTarget.day, stopTarget.dir, it); closeStop() } },
+            onDismiss = ::closeStop,
         )
     }
 }
 
-private const val DEFAULT_STOP_MINUTES = 5
-
-/** Blank counts as 0 minutes; digits beyond 120 are refused as typed, so the result is always 0..120. */
-fun parseStopMinutes(text: String): Int = (text.trim().toIntOrNull() ?: 0).coerceIn(SeriesLimits.STOP_MINUTES_MIN, SeriesLimits.STOP_MINUTES_MAX)
-
-/** The stops note, shown above the address search in the Add a stop sheet. Minutes are set after the place is chosen. */
+/** The stops note, shown at the top of the add or edit stop sheet. */
 @Composable
 fun AddStopNotice() {
     PublicPlaceNote(stringResource(R.string.series_stop_note))
-}
-
-/**
- * Sets the minutes at a stop: after a place is chosen (before the stop is added) and on an added stop (without deleting it).
- * Blank counts as 0; values above 120 are refused as typed (RC-30).
- */
-@Composable
-fun StopTimeDialog(place: String, initialMinutes: Int, @StringRes confirmLabel: Int, onConfirm: (Int) -> Unit, onDismiss: () -> Unit) {
-    var minutes by remember { mutableStateOf(initialMinutes.toString()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.series_stop_time_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(place, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                Text(stringResource(R.string.series_stop_minutes), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                OutlinedTextField(
-                    value = minutes,
-                    onValueChange = { v ->
-                        val digits = v.filter { it in '0'..'9' }.take(3)
-                        if (digits.isEmpty() || digits.toInt() <= SeriesLimits.STOP_MINUTES_MAX) minutes = digits
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.width(160.dp).testTag(SeriesTags.StopMinutes),
-                )
-                Text(stringResource(R.string.series_stop_minutes_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(parseStopMinutes(minutes)) }, modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.StopTimeConfirm)) { Text(stringResource(confirmLabel)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.series_cancel)) } },
-    )
 }
 
 @Composable
@@ -283,7 +246,6 @@ private fun PublicPlaceNote(text: String) {
 fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: CreateSeriesActions, modifier: Modifier = Modifier) {
     var datePicker by remember { mutableStateOf<Boolean?>(null) } // true = start, false = end
     var timePicker by remember { mutableStateOf<Pair<SeriesWeekday, Direction>?>(null) }
-    var editingStop by remember { mutableStateOf<Triple<SeriesWeekday, Direction, Int>?>(null) }
     var copySheet by remember { mutableStateOf(false) }
     val lessCd = stringResource(R.string.series_riders_less)
     val moreCd = stringResource(R.string.series_riders_more)
@@ -369,7 +331,7 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
 
                 val active = state.activeDay?.takeIf { it in state.weekdays }
                 if (active != null) {
-                    ScheduleCard(state, active, actions, onPickTime = { w, d -> timePicker = w to d }, onEditStop = { w, d, i -> editingStop = Triple(w, d, i) }, onCopy = { copySheet = true })
+                    ScheduleCard(state, active, actions, onPickTime = { w, d -> timePicker = w to d }, onEditStop = actions.onEditStop, onCopy = { copySheet = true })
                 }
 
                 Button(
@@ -430,15 +392,6 @@ fun CreateSeriesContent(state: CreateSeriesUiState, today: LocalDate, actions: C
             dismissButton = {
                 TextButton(onClick = actions.onCancelCopy, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.CopyReplaceCancel)) { Text(stringResource(R.string.series_cancel)) }
             },
-        )
-    }
-
-    editingStop?.let { (w, d, i) ->
-        val stop = state.day(w).leg(d).stops.getOrNull(i)
-        if (stop == null) editingStop = null else StopTimeDialog(
-            place = stop.address.text, initialMinutes = stop.minutes, confirmLabel = R.string.series_stop_save,
-            onConfirm = { actions.onStopMinutes(w, d, i, it); editingStop = null },
-            onDismiss = { editingStop = null },
         )
     }
 
@@ -622,7 +575,11 @@ private fun LegSection(state: CreateSeriesUiState, w: SeriesWeekday, dir: Direct
                         Text(stop.address.text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         Text(stringResource(R.string.series_stop_summary, stop.minutes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { onEditStop(w, dir, i) }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), modifier = Modifier.heightIn(min = 48.dp).testTag(SeriesTags.changeStopTime(dir, i))) { Text(stringResource(R.string.series_stop_change_time)) }
+                    val editCd = stringResource(R.string.series_stop_edit_cd, stop.address.text)
+                    OutlinedButton(
+                        onClick = { onEditStop(w, dir, i) }, colors = Quiet.colors(), border = Quiet.border(),
+                        modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = editCd }.testTag(SeriesTags.editStop(dir, i)),
+                    ) { Text(stringResource(R.string.series_stop_edit)) }
                     IconButton(onClick = { actions.onRemoveStop(w, dir, i) }, modifier = Modifier.semantics { contentDescription = removeCd }) { Text("✕") }
                 }
             }
