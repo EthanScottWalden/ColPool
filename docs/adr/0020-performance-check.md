@@ -46,21 +46,25 @@ Where: the Firebase emulators only, at no cost. Seeding the real project would l
 
 ## 4. Results (owner's run, #50)
 
-Fill in after the run described in [DEVELOPMENT.md](../../DEVELOPMENT.md) §2 "Performance check". Nothing is measured yet.
+Owner run of 2026-12-11, following [DEVELOPMENT.md](../../DEVELOPMENT.md) §2 "Performance check".
 
 | Field | Value |
 |---|---|
-| Date and branch / commit | _pending_ |
-| Host machine (CPU, RAM, OS) | _pending_ |
-| Android emulator (AVD name, API level, RAM, network profile) | _pending_ |
-| Dataset (output of `seed-perf.ts`) | _pending_ |
-| Clock skew used (device minus host, ms) | _pending_ |
+| Date and branch / commit | 2026-12-11, `dev` at 3eaae0f (first search run and notifications) |
+| Host machine (CPU, RAM, OS) | Intel Core i3-1215U (6 cores, 8 threads), 32 GB DDR4 (about 24 GB in use during the run), Windows with WSL2 |
+| Android emulator (AVD name, API level, RAM, network profile) | `XL_Pixel_9_Pro_XL_API_36`, API 36, `sdk_gphone64_x86_64`, about 15.5 GB, default network |
+| Dataset (output of `seed-perf.ts`) | Perf seed (scale 1): 1000 students (1000 created), 200 active series, 50 cancelled and 50 ended this run, 720 requests sent this run, dev.student has 103 notifications. Spare riders for perf-notify: perf.0900 to perf.0999. |
+| Clock skew used (device minus host, ms) | −970 (three readings: −971, −968, −968; includes `adb` return time, so it can only overstate notification latency) |
 
 | Measure | n | p50 | p95 | max | Share under limit | Verdict |
 |---|---|---|---|---|---|---|
-| Search, chip tap to first frame (limit 3 s) | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
-| Notification, event to banner (limit 10 s) | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
-| of which createdAt to banner | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | n/a |
+| Search, chip tap to first frame (limit 3 s), first run | 60 | 3.41 s | 5.42 s | 7.41 s | 31.7% (19 of 60) | **Fails**; defect #265 |
+| Search, re-run after #265 | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+| Notification, event to banner (limit 10 s) | 60 | 1.70 s | 2.19 s | 3.29 s | 100% (60 of 60) | Pass |
+| of which createdAt to banner | 60 | 0.17 s | 0.27 s | 1.79 s | 100% | n/a |
+| of which event to createdAt | 60 | 1.50 s | 1.73 s | 2.08 s | 100% | n/a |
+
+**First search run: what the raw lines show.** Searches whose results were all hidden by `dev.student`'s accepted days (Mon to Wed picks, 0 results) took 0.6–1.1 s. Searches with 143–167 results took 2.8–4.4 s warm and 5.4–7.4 s for the first search after each restart. The time grew with the number of results: Search read one host profile per result (the SDK serializes these) and composed every card before the first frame. Fix: #265, with lazy cards and the first screen's hosts read first (owner decision 2026-12-11).
 
 ## 5. Maps usage and budget alerts (#51)
 
