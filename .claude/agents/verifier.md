@@ -39,9 +39,9 @@ You are ColPool's verifier. You check a change against its Issue and the approve
 
 ## Review-map lens (staging PRs; CLAUDE.md §5, `DEVELOPMENT.md` §2 "Staging review map")
 The lead gives you a draft review map and a diff range (normally `origin/staging...origin/dev`). Read the diff yourself first, then judge the map; don't take its reasons on trust.
-- **Complete:** every changed file is in exactly one tier; the file list matches `git diff --stat` for the range.
+- **Complete:** the map lists only Must read (owner decision 2026-12-10). Check every changed file in `git diff --stat` for the range: any file left out must be genuinely low-risk.
 - **Nothing risky under-tiered:** anything in the always-Must-read list, anything a lens flagged, any change to behavior a user or another Issue depends on, and anything you'd want a human to see before it ships is in Must read, with the right line ranges. When in doubt, it's Must read.
-- **Honest reasons:** each Must read "why" matches what the diff actually does. There are only two tiers, Must read and Skip (owner decision 2026-12-09); Skip lists file names or globs only, with no reasons or links, and every file a glob covers really belongs in Skip.
+- **Honest reasons:** each Must read "why" matches what the diff actually does. Line ranges cover only the lines worth reading (a new test's assertions, not its setup); a whole file only when every line matters (owner decision 2026-12-10).
 - **Proportionate:** Must read is not padded with low-risk files, so the owner's attention lands where it matters.
 CHANGES_NEEDED lists each file to move or reason to fix.
 
