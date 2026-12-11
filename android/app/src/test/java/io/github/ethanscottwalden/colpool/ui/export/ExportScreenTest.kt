@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.ethanscottwalden.colpool.R
@@ -51,7 +52,8 @@ class ExportScreenTest {
         composeRule.onNodeWithText("212.4").assertIsDisplayed()
         composeRule.onNodeWithText("164.0").assertIsDisplayed()
         composeRule.onNodeWithText("14 rows, 9 students.").assertIsDisplayed()
-        composeRule.onNodeWithText("Share colpool_export_2026-10-05_2026-10-30.csv").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Share CSV file colpool_export_2026-10-05_2026-10-30.csv").assertIsDisplayed()
+        composeRule.onNodeWithText("colpool_export_2026-10-05_2026-10-30.csv").assertIsDisplayed()
     }
 
     @Test fun summaryUsesSingularForOne() {

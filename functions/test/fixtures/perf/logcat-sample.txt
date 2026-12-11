@@ -1,0 +1,11 @@
+--------- beginning of main
+12-10 09:00:01.100  4242  4242 I ColPoolPerf: search first-frame run=1 ms=410 results=7 days=1
+12-10 09:00:09.000  4242  4242 I OtherTag: search first-frame run=9 ms=1 results=1 days=1
+12-10 09:00:12.300  4242  4242 I ColPoolPerf: search first-frame run=2 ms=950 results=12 days=2
+12-10 09:00:20.000  4242  4242 I ColPoolPerf: search first-frame run=3 ms=3200 results=30 days=3
+12-10 09:00:31.000  4242  4242 I ColPoolPerf: search first-frame run=4 ms=2999 results=30 days=3
+12-10 09:01:00.000  4242  4242 I ColPoolPerf: maps places.autocomplete n=1
+12-10 09:01:10.000  4242  4242 I ColPoolPerf: notification banner-shown id=request_new_ser1_ridA shownAtMs=1765000004000 createdAtMs=1765000001500
+12-10 09:01:11.000  4242  4242 I ColPoolPerf: notification banner-shown id=request_new_ser1_ridA shownAtMs=1765000099000 createdAtMs=1765000001500
+12-10 09:01:22.000  4242  4242 I ColPoolPerf: notification banner-shown id=request_new_ser1_ridB shownAtMs=1765000026000 createdAtMs=1765000013000
+12-10 09:01:34.000  4242  4242 I ColPoolPerf: notification banner-shown id=request_new_ser1_ridC shownAtMs=1765000048500 createdAtMs=-1

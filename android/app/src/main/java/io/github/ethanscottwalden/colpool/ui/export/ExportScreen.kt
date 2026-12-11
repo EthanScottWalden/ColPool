@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +23,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
@@ -54,6 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ethanscottwalden.colpool.R
+import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
+import io.github.ethanscottwalden.colpool.ui.shell.Quiet
 import io.github.ethanscottwalden.colpool.data.export.ExportSummary
 import io.github.ethanscottwalden.colpool.ui.series.SeriesDates
 import java.time.LocalDate
@@ -63,6 +68,7 @@ object ExportTags {
     const val To = "export_to"
     const val Generate = "export_generate"
     const val Share = "export_share"
+    const val FileName = "export_file_name"
     const val Summary = "export_summary"
     const val Error = "export_error"
 }
@@ -119,6 +125,7 @@ fun ExportContent(state: ExportUiState, today: LocalDate, actions: ExportActions
                 }
                 OutlinedButton(
                     onClick = actions.onLogOut,
+                    modifier = Modifier.heightIn(min = 48.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.onBackground),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
                 ) { Text(stringResource(R.string.log_out)) }
@@ -144,9 +151,11 @@ fun ExportContent(state: ExportUiState, today: LocalDate, actions: ExportActions
                 }
                 state.result?.let { shown ->
                     SummaryCard(ExportRules.rangeTitle(shown.from, shown.to, today), shown.file.summary)
-                    Button(onClick = actions.onShare, enabled = !state.busy, modifier = Modifier.fillMaxWidth().testTag(ExportTags.Share)) {
-                        Text(stringResource(R.string.export_share, shown.file.fileName), textAlign = TextAlign.Center, fontSize = 13.sp, maxLines = 2)
+                    val shareCd = stringResource(R.string.export_share_cd, shown.file.fileName)
+                    Button(onClick = actions.onShare, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ExportTags.Share).semantics { contentDescription = shareCd }) {
+                        Text(stringResource(R.string.export_share), Modifier.clearAndSetSemantics {})
                     }
+                    Text(shown.file.fileName, Modifier.fillMaxWidth().testTag(ExportTags.FileName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -186,9 +195,13 @@ private fun DateField(label: Int, date: LocalDate, enabled: Boolean, tag: String
         Text(name, Modifier.padding(bottom = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelLarge)
         OutlinedButton(
             onClick = onClick, enabled = enabled,
-            modifier = Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = cd },
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) { Text(ExportRules.dateText(date), Modifier.fillMaxWidth(), textAlign = TextAlign.Start) }
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag).semantics { contentDescription = cd },
+            border = Quiet.border(enabled),
+            colors = Quiet.colors(),
+        ) {
+            Text(ExportRules.dateText(date), Modifier.weight(1f), textAlign = TextAlign.Start, fontWeight = FontWeight.Normal)
+            Icon(NavIcons.Calendar, contentDescription = null, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -209,9 +222,9 @@ private fun SummaryCard(title: String, s: ExportSummary) {
                 )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Tile(R.string.export_tile_rider_trips, R.string.export_tile_rider_trips_sub, s.riderTrips.toString(), Modifier.weight(1f))
-                Tile(R.string.export_tile_passenger_miles, R.string.export_tile_passenger_miles_sub, ExportRules.milesText(s.passengerMiles), Modifier.weight(1f))
-                Tile(R.string.export_tile_vehicle_miles, R.string.export_tile_vehicle_miles_sub, ExportRules.milesText(s.vehicleMiles), Modifier.weight(1f))
+                Tile(R.string.export_tile_rider_trips, s.riderTrips.toString(), Modifier.weight(1f))
+                Tile(R.string.export_tile_passenger_miles, ExportRules.milesText(s.passengerMiles), Modifier.weight(1f))
+                Tile(R.string.export_tile_vehicle_miles, ExportRules.milesText(s.vehicleMiles), Modifier.weight(1f))
             }
             Text(
                 stringResource(R.string.export_counts, pluralStringResource(R.plurals.export_rows, s.rows, s.rows), pluralStringResource(R.plurals.export_students, s.students, s.students)),
@@ -224,13 +237,12 @@ private fun SummaryCard(title: String, s: ExportSummary) {
 }
 
 @Composable
-private fun Tile(label: Int, sub: Int, value: String, modifier: Modifier) {
+private fun Tile(label: Int, value: String, modifier: Modifier) {
     Column(
         modifier.background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).padding(horizontal = 4.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text(stringResource(label), style = MaterialTheme.typography.labelMedium, fontSize = 11.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center)
-        Text(stringResource(sub), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
     }
 }

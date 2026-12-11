@@ -7,6 +7,9 @@ import com.google.android.libraries.places.api.model.Place
 import com.google.android.libraries.places.api.net.FetchPlaceRequest
 import com.google.android.libraries.places.api.net.FindAutocompletePredictionsRequest
 import com.google.android.libraries.places.api.net.PlacesClient
+import io.github.ethanscottwalden.colpool.perf.Perf
+import io.github.ethanscottwalden.colpool.perf.PerfTrace
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -21,7 +24,14 @@ private class SdkSession(val token: AutocompleteSessionToken) : AddressSession(t
  * - Nothing typed, suggested or resolved is logged (RC-05).
  * [client] is lazy so a Places start-up failure surfaces as an inline error, not a crash.
  */
-class PlacesSdkAutocomplete(private val client: () -> PlacesClient) : PlacesAutocomplete {
+class PlacesSdkAutocomplete(
+    private val perf: PerfTrace = Perf.trace,
+    private val client: () -> PlacesClient,
+) : PlacesAutocomplete {
+    // #51 counters: how many billable Places calls this run of the app made. Debug logging only; no query, place id or address.
+    private val autocompleteCalls = AtomicLong()
+    private val fetchCalls = AtomicLong()
+
 
     override fun newSession(): AddressSession = SdkSession(AutocompleteSessionToken.newInstance())
 
@@ -33,6 +43,7 @@ class PlacesSdkAutocomplete(private val client: () -> PlacesClient) : PlacesAuto
             .setSessionToken(session.sdkToken())
             .setCountries(COUNTRIES)
             .build()
+        perf.event("maps places.autocomplete", null, "n" to autocompleteCalls.incrementAndGet())
         return client().findAutocompletePredictions(request).await(cancel).autocompletePredictions.map {
             AddressSuggestion(
                 placeId = it.placeId,
@@ -48,6 +59,7 @@ class PlacesSdkAutocomplete(private val client: () -> PlacesClient) : PlacesAuto
             .setCancellationToken(cancel.token)
             .setSessionToken(session.sdkToken())
             .build()
+        perf.event("maps places.fetchPlace", null, "n" to fetchCalls.incrementAndGet())
         val place = client().fetchPlace(request).await(cancel).place
         val location = place.location ?: error("Place has no location")
         val text = place.formattedAddress ?: error("Place has no address")

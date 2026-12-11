@@ -97,7 +97,7 @@ export const notifs = async (uid: string) =>
   (await db.collection(`users/${uid}/notifications`).get()).docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
 
 /** The invariants every seat change must keep (ADR 0013). */
-export async function assertSeatInvariants(seriesId: string): Promise<void> {
+export async function assertSeatInvariants(seriesId: string, opts: { closed?: boolean } = {}): Promise<void> {
   const s = await snap(`series/${seriesId}`);
   const weekdays = s.weekdays as Weekday[];
   const rosters = new Map<Weekday, string[]>();
@@ -108,7 +108,8 @@ export async function assertSeatInvariants(seriesId: string): Promise<void> {
     assert.equal(new Set(ids).size, ids.length, "duplicate rider on roster");
     assert.equal(s.openSeats[wd], s.maxRiders - ids.length, `openSeats ${wd}`);
   }
-  assert.deepEqual(s.openWeekdays, weekdays.filter((w) => s.openSeats[w] > 0), "openWeekdays");
+  // A cancelled or ended series leaves search (openWeekdays empty); seats and rosters stay as they were.
+  assert.deepEqual(s.openWeekdays, opts.closed ? [] : weekdays.filter((w) => s.openSeats[w] > 0), "openWeekdays");
   const reqs = await db.collection(COLLECTIONS.requests).where("seriesId", "==", seriesId).get();
   for (const d of reqs.docs) {
     const r = d.data() as any;
@@ -117,7 +118,9 @@ export async function assertSeatInvariants(seriesId: string): Promise<void> {
       const status = r.days[wd].status as string;
       const entry = sched?.entries?.[scheduleEntryKey(seriesId, wd)];
       assert.equal(rosters.get(wd)!.includes(r.riderId), status === "accepted", `roster vs ${status} ${wd}`);
-      if (status === "accepted") assert.equal(entry?.state, "accepted");
+      // A closed series deletes every schedule entry, accepted days included (ADR 0015).
+      if (opts.closed) assert.equal(entry, undefined, `entry left after close for ${status}`);
+      else if (status === "accepted") assert.equal(entry?.state, "accepted");
       else if (status === "pending") assert.equal(entry?.state, "pending");
       else assert.equal(entry, undefined, `entry left for ${status}`);
     }

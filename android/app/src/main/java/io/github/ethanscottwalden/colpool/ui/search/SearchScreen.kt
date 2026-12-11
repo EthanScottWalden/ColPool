@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,6 +101,13 @@ class SearchActions(
 fun SearchTab(viewModel: SearchViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.refresh() }
+    // #50: the first frame drawn after this run's results arrived. Does nothing in release (the trace is a no-op).
+    LaunchedEffect(state.runSeq, state.load) {
+        if (state.runSeq > 0 && state.load == SearchLoad.Loaded) {
+            withFrameNanos { }
+            viewModel.onResultsFrame(state.runSeq)
+        }
+    }
     SearchContent(state, SearchActions(
         viewModel::toggle, viewModel::open, viewModel::retry, viewModel::dismissRequestSent,
         viewModel::openPanel, viewModel::closePanel, viewModel::toggleInterest, viewModel::toggleTrait,
@@ -171,7 +179,7 @@ private fun Body(state: SearchUiState, actions: SearchActions) {
 private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -> Unit) {
     val res = LocalContext.current.resources
     val s = r.series
-    val host = SearchText.host(res, state.hostNames[s.hostId])
+    val host = SearchText.host(res, state.hostFullName(s.hostId))
     val distance = r.distanceTenths?.let { SearchText.distance(res, it) }
     val times = SearchRules.times(s, r.firstOpen)?.let { SearchText.times(res, r.firstOpen, it) }
     val dates = HostingText.dateRange(s.startDate, s.endDate, state.currentYear)
@@ -184,7 +192,7 @@ private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column {
-                Text(host, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(host, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (subtitle != null) Text(subtitle, Modifier.testTag(SearchTags.subtitle(s.id)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (distance != null || match != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {

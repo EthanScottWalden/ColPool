@@ -53,6 +53,7 @@ import io.github.ethanscottwalden.colpool.R
 import io.github.ethanscottwalden.colpool.ui.shell.EmptyState
 import io.github.ethanscottwalden.colpool.ui.shell.NavIcons
 import io.github.ethanscottwalden.colpool.ui.shell.PersonAvatar
+import io.github.ethanscottwalden.colpool.ui.shell.Quiet
 import io.github.ethanscottwalden.colpool.ui.shell.PersonText
 import io.github.ethanscottwalden.colpool.data.requests.HostProfile
 import io.github.ethanscottwalden.colpool.data.series.DraftLeg
@@ -71,6 +72,7 @@ import io.github.ethanscottwalden.colpool.ui.series.SeriesWeekday
 
 object RidingTags {
     const val Empty = "riding_empty"
+    const val NextStep = "riding_next_step"
     const val Retry = "riding_retry"
     const val Loading = "riding_loading"
     const val Failed = "riding_failed"
@@ -151,11 +153,11 @@ private fun StandingPill(status: RideStanding, modifier: Modifier = Modifier) {
     val partly = status == RideStanding.Partly
     Surface(
         modifier, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = if (ok) MaterialTheme.colorScheme.primary else if (partly) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (ok) MaterialTheme.colorScheme.secondary else if (partly) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f) else MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Text(
             stringResource(RidingRules.standingText(status)), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge,
-            color = if (ok) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            color = if (ok) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -166,11 +168,11 @@ private fun StatusPill(status: DayStatus, modifier: Modifier = Modifier) {
     val ok = status == DayStatus.Accepted
     Surface(
         modifier, shape = RoundedCornerShape(50), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (ok) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Text(
             RidingRules.label(res, status), Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge,
-            color = if (ok) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            color = if (ok) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -283,6 +285,14 @@ private fun Details(item: RideItem, state: RidingUiState, actions: RidingActions
                     Text(stringResource(RidingRules.standingTitle(overall)), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
                 Text(RidingRules.summary(res, r), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                // The next step once any day is accepted (owner decision 2026-12-08, #203 D2). No payment wording (POLICY §11).
+                if (overall != RideStanding.Pending) {
+                    val hostFirst = state.names[s.hostId]?.firstName?.takeIf { it.isNotBlank() }
+                    Text(
+                        if (hostFirst != null) stringResource(R.string.riding_next_step, hostFirst) else stringResource(R.string.riding_next_step_unknown),
+                        Modifier.testTag(RidingTags.NextStep), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
         Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
@@ -470,8 +480,8 @@ private fun ConfirmSheet(c: RideConfirm, state: RidingUiState, actions: RidingAc
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(RidingTags.SheetConfirm),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
                 ) { Text(confirm) }
-                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(RidingTags.SheetKeep)) {
-                    Text(stringResource(R.string.riding_keep))
+                OutlinedButton(onClick = actions.onDismissConfirm, enabled = !state.busy, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(RidingTags.SheetKeep), colors = Quiet.colors(), border = Quiet.border(!state.busy)) {
+                    Text(stringResource(R.string.riding_keep), fontWeight = FontWeight.Normal)
                 }
             }
         }

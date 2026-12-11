@@ -46,6 +46,11 @@ class RidingScreenshotTest {
     @Config(sdk = [36], qualifiers = "w360dp-h2600dp-xxhdpi", application = Application::class)
     @Test fun pendingDayNote() = shoot("request_details_pending_day") { RequestDetailsContent(RidingStates.details(active = SeriesWeekday.Tue), RidingActions()) }
 
+    @Config(sdk = [36], qualifiers = "w360dp-h2600dp-xxhdpi", application = Application::class)
+    @Test fun acceptedWithNextStep() = shoot("request_details_accepted") {
+        RequestDetailsContent(RidingStates.details(request = RidingTestData.request("s1", 2_000, "mon" to "accepted", "wed" to "accepted", "fri" to "declined")), RidingActions())
+    }
+
     @Test fun leaveSheet() = shoot("request_details_leave_sheet") { RequestDetailsContent(RidingStates.details(confirm = RideConfirm.Leave(SeriesWeekday.Mon)), RidingActions()) }
 
     @Test fun leaveAllSheet() = shoot("request_details_leave_all_sheet") { RequestDetailsContent(RidingStates.details(confirm = RideConfirm.LeaveAll), RidingActions()) }

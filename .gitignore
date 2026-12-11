@@ -71,3 +71,5 @@ Thumbs.db
 /.claude/routines
 /.claude/scheduled_tasks.json
 /.claude/workflows
+functions/perf-*.csv
+functions/perf-*.txt

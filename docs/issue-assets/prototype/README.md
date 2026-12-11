@@ -6,7 +6,7 @@ These screenshots come from the interactive UI/UX prototype (SDD §6.2, https://
 
 - Names, addresses, majors, miles, minutes and export rows are **sample data**. The majors list shown is a placeholder; the real CBU list will be supplied before it is implemented.
 - Campus-point locations in the prototype are approximate.
-- The prototype-only "Copy schedule to the other days" button has been hidden from `17-create-series.png`; do not build it.
+- The "Copy schedule to the other days" button has been hidden from `17-create-series.png`. It is in scope as designed in #200 (owner decision 2026-12-09): copy to other driven days, with a confirmation before replacing a day already set up. Build it per that Issue, not per the old prototype button.
 - The prototype's demo side panel (sample logins, "Skip in", "Simulate other students") is not shown and is not part of the app.
 - The export table on `27-export-results.png` is an on-screen preview only. The deliverable is the CSV file.
 - Long screens were captured at full scroll height, so they are taller than a real phone screen.
@@ -29,7 +29,7 @@ These screenshots come from the interactive UI/UX prototype (SDD §6.2, https://
 | `14-requester-profile.png` | Requester / Rider Profile | |
 | `15-cancel-series-sheet.png` | Hosted Series Details — cancel series confirmation | |
 | `16-add-stop-sheet.png` | Create Series — add-stop sheet | Minutes at stop and stop warning. |
-| `17-create-series.png` | Create Series | Copy-schedule button hidden (prototype-only). |
+| `17-create-series.png` | Create Series | Copy-schedule button hidden in the image; it is in scope per #200 (see above). |
 | `18-review-calculated-route.png` | Review Calculated Route | Miles and minutes are sample values. |
 | `19-post-confirmation-sheet.png` | Review Calculated Route — post confirmation | |
 | `20-riding-list.png` | Riding | |

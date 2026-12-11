@@ -201,6 +201,13 @@ describe("signUp callable", () => {
     }
   });
 
+  it("success: the new account has no institution claim and no other custom claims (RC-07)", async () => {
+    const result = await signUp.run(req(valid()));
+    const user = await auth.getUser(result.uid);
+    assert.equal(user.customClaims?.["institution"], undefined);
+    assert.deepEqual(user.customClaims ?? {}, {});
+  });
+
   it("induced failure after Auth creation: Auth user removed, no docs remain", async () => {
     const email = uniqueEmail("fail");
     let seenUid = "";

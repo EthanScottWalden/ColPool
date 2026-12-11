@@ -163,7 +163,7 @@ class SearchRulesTest {
         assertEquals("0.4 mi away (straight line)", SearchText.distance(res, 4))
         assertEquals("Monday: leaves 7:30 AM, at campus ~7:57 AM, leaves campus 3:30 PM", SearchText.times(res, Mon, SearchRules.times(SearchTestData.near(), Mon)!!))
         assertEquals("$4 cash per round trip", SearchText.cash(res, 4))
-        assertEquals("Hosted by Ava", SearchText.host(res, "Ava"))
+        assertEquals("Hosted by Ava Johnson", SearchText.host(res, "Ava Johnson"))
         assertEquals("Host’s name unavailable", SearchText.host(res, null))
         assertEquals("1 series near you", SearchText.count(res, 1, true))
         assertEquals("8 series near you", SearchText.count(res, 8, true))
@@ -192,5 +192,12 @@ class SearchRulesTest {
 
     @Test fun picksAreMondayFirst() {
         assertEquals(listOf("mon", "tue", "wed", "thu", "fri"), SeriesWeekday.entries.map { it.id })
+    }
+
+    @Test fun hostProfileFieldsTakeFirstAndLastName() {
+        val f = io.github.ethanscottwalden.colpool.data.search.FirebaseSearchBackend.parseHostFields(mapOf("firstName" to " Ava ", "lastName" to "Johnson ", "age" to 20L))
+        assertEquals("Ava", f?.firstName)
+        assertEquals("Johnson", f?.lastName)
+        assertEquals(null, io.github.ethanscottwalden.colpool.data.search.FirebaseSearchBackend.parseHostFields(mapOf("firstName" to "Ava"))?.lastName)
     }
 }

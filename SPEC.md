@@ -569,7 +569,7 @@ This prototype is a UI/UX reference for agentic developers. It is a design artif
 
 - **Sample data stands in for external services.** Addresses and route miles and minutes are sample values. The campus points use the real MVP list, but their locations are approximate. Distances come from a simple straight-line estimate, not the Routes API, and address search matches a fixed list instead of calling Places.
 - **The export is a preview.** It shows the rows on screen and simulates sharing; it does not create a real CSV file.
-- **Copying a day's schedule to the other days** exists only in the prototype, as a convenience when creating a series. It is not part of the MVP scope.
+- **Copying a day's schedule to other chosen weekdays** on Create Series is in scope (owner decision 2026-12-09, #200). The host picks the target days from the weekdays they drive. It never overwrites a day the host already set up without confirming first, and each day is still validated and routed separately.
 - **The splash screen waits for a tap** in the prototype only because nobody starts out signed in. In the app, a signed-in student or staff member goes straight past the splash screen, as Figure 2 shows.
 
 ---

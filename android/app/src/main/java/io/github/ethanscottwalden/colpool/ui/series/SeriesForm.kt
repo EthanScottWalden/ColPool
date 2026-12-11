@@ -75,7 +75,16 @@ data class DayForm(val toCampus: LegForm = LegForm(), val fromCampus: LegForm = 
     val complete: Boolean get() = toCampus.complete && fromCampus.complete
     fun leg(d: Direction): LegForm = if (d == Direction.ToCampus) toCampus else fromCampus
     fun withLeg(d: Direction, leg: LegForm): DayForm = if (d == Direction.ToCampus) copy(toCampus = leg) else copy(fromCampus = leg)
+
+    /** True when the host has entered anything for this day: a time, a campus point or a stop (#200). */
+    val isSetUp: Boolean get() = this != DayForm()
 }
+
+/** The last copy that happened, shown (and announced) until the host moves on (#200). */
+data class CopyNote(val source: SeriesWeekday, val targets: List<SeriesWeekday>)
+
+/** A copy waiting for the host's yes because [overwrites] already have their own setup (#200). */
+data class PendingCopy(val source: SeriesWeekday, val targets: List<SeriesWeekday>, val overwrites: List<SeriesWeekday>)
 
 /** Holds addresses: never log it. Dates are ISO `YYYY-MM-DD` (Pacific calendar dates). */
 data class CreateSeriesUiState(
@@ -90,6 +99,9 @@ data class CreateSeriesUiState(
     val weekdays: Set<SeriesWeekday> = emptySet(),
     val days: Map<SeriesWeekday, DayForm> = emptyMap(),
     val activeDay: SeriesWeekday? = null,
+    /** Set when "copy to other days" would replace a day that already has its own setup; cleared by confirm or cancel. */
+    val pendingCopy: PendingCopy? = null,
+    val copyNote: CopyNote? = null,
     val errors: List<SeriesError> = emptyList(),
     val submitting: Boolean = false,
     /** The draft the last successful route preview saved; the next Continue overwrites it (ADR 0008). Never shown. */
@@ -126,6 +138,11 @@ object SeriesDates {
         val d = LocalDate.parse(iso)
         return "%02d/%02d/%04d".format(d.monthValue, d.dayOfMonth, d.year)
     }
+
+    private val MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    /** `Dec 2` from an ISO date: short enough for a tile (the Review tile shows no year, Q-08). */
+    fun short(iso: String): String = LocalDate.parse(iso).let { "${MONTHS[it.monthValue - 1]} ${it.dayOfMonth}" }
 
     /** The date a Material date picker returns (UTC midnight millis) as an ISO date. */
     fun fromPickerMillis(utcMillis: Long): String = Instant.ofEpochMilli(utcMillis).atZone(ZoneOffset.UTC).toLocalDate().toString()

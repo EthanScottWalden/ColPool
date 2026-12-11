@@ -96,4 +96,16 @@ internal object NavIcons {
             circle(12f, 9.5f, 2.5f)
         }
     }
+
+    /** A calendar page, for the date fields. */
+    val Calendar: ImageVector by lazy {
+        icon("calendar") {
+            moveTo(5f, 5f); lineTo(19f, 5f); arcToRelative(2f, 2f, 0f, false, true, 2f, 2f); lineTo(21f, 19f)
+            arcToRelative(2f, 2f, 0f, false, true, -2f, 2f); lineTo(5f, 21f); arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+            lineTo(3f, 7f); arcToRelative(2f, 2f, 0f, false, true, 2f, -2f); close()
+            moveTo(3f, 10f); lineTo(21f, 10f)
+            moveTo(8f, 3f); lineTo(8f, 7f)
+            moveTo(16f, 3f); lineTo(16f, 7f)
+        }
+    }
 }

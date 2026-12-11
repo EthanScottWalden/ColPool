@@ -110,7 +110,7 @@ export function createSendRequestHandler(deps: SendRequestDeps = {}) {
       const riderProfile = riderSnap.data() as ProfileDoc | undefined;
       const hostProfile = hostSnap.data() as ProfileDoc | undefined;
       if (!riderProfile || !hostProfile) {
-        logger.error("send-request: profile missing", { uid, seriesId });
+        logger.error("send-request: profile missing", { seriesId });
         throw internal();
       }
 
@@ -142,7 +142,7 @@ export function createSendRequestHandler(deps: SendRequestDeps = {}) {
       return rid;
     });
 
-    logger.info("send-request complete", { uid, seriesId });
+    logger.info("send-request complete", { seriesId });
     return { requestId: id };
   };
 }

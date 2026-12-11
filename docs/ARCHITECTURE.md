@@ -75,7 +75,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 | Series dates | #194 | Saved `startDate`/`endDate` are the first and last riding days, snapped in `validateSeriesInput`; [ADR 0019](adr/0019-snapped-series-dates.md). |
 | Export | #32 (TMP-42) | `exportTrips` callable returns `{csv, fileName, summary}`; one row per student, series and Monday-Sunday week; [ADR 0018](adr/0018-institution-export.md). |
 | Export screen (Android) | #36 | Date range, summary card, share via `ACTION_SEND` `text/csv` through a FileProvider limited to `cacheDir/exports/`; the file is deleted before each export, on log out and at staff screen start; no preview table, no new dependency. |
-| Phase 6 performance dataset size | #50 (TMP-48) | _TBD_ |
+| Performance dataset size | #50 | 1,000 students / 200 active series, emulator; [ADR 0020](adr/0020-performance-check.md) |
 
 ---
 
@@ -96,7 +96,7 @@ Not in the approved stack (don't add without a documented human decision): Cloud
 
 | Function / job | Responsibility | Source |
 |---|---|---|
-| Sign-up | Checks `@calbaptist.edu`, password, name lengths, consent; creates Auth account + user records + consent record (server timestamp) in one step; deletes the Auth account if a later step fails, and logs failures (uid and error code only). Errors carry `details.reason`, listed in `functions/src/shared/auth/reasons.ts` (`SIGN_UP_REASONS`). Every student-facing callable first runs the shared `requireStudent` check (`functions/src/shared/auth/requireStudent.ts`): signed in, no `institution` claim, consent record exists. | RC-06, INTENT §3.1 |
+| Sign-up | Checks `@calbaptist.edu`, password, name lengths, consent; creates Auth account + user records + consent record (server timestamp) in one step; deletes the Auth account if a later step fails, and logs failures and completion (uid and error code only). Errors carry `details.reason`, listed in `functions/src/shared/auth/reasons.ts` (`SIGN_UP_REASONS`). Every student-facing callable first runs the shared `requireStudent` check (`functions/src/shared/auth/requireStudent.ts`): signed in, no `institution` claim, consent record exists. | RC-06, INTENT §3.1 |
 | Route preview | Runs shared validation; calls Routes once per weekday × direction (identical legs are sent once, [ADR 0008](adr/0008-route-preview.md)); computes expected times; stores result on a **server-side draft** with a "what was reviewed" marker; names the failing address. | RC-12, RC-14, RC-28 |
 | Post series | Re-runs shared validation (start date, matching date, RC-31, no weekday the host rides in a conflicting series per RC-32); confirms draft unchanged since review; saves exactly the reviewed results; idempotent on duplicate tap; makes host profile visible. | RC-12, RC-31, RC-01 |
 | Send request | One request per rider × series; checks open seat, trips left and schedule conflicts for each chosen weekday; grants host view of requester; notifies host. | RC-16, RC-01, RC-32, RC-33 |
@@ -232,9 +232,7 @@ Product privacy and safety rules (who sees what, test data, verification wording
 
 ## 9. Open items — do not guess
 
-| Item | Status | Owner / where |
-|---|---|---|
-| Performance dataset size | Decide in issue | #50 |
+None open.
 
 **Accepted architectural risks** (don't "fix" by adding scope): stale permissions if a function fails mid-update (mitigated by same-transaction updates); late series ending of up to a day; a series with more than about 480 distinct requesters cannot be closed, because the atomic first transaction of a staged close would exceed 500 writes; it fails safely with a logged error, and nothing caps pending requests per series ([ADR 0015](adr/0015-close-series.md), #44 review); partial sign-up leaving a consent-less Auth account (unusable by RC-06, logged); search won't scale past MVP without geo-filtering; unverified emails (RISK-04); estimated, not live, route times (RISK-09); sign-up account enumeration (below); the address sheet not opening on one Medium Phone API 36 emulator ([ADR 0001](adr/0001-android-setup.md#places-autocomplete-16), owner decision 2026-11-19). See SDD §7.2 and INTENT §6.1.
 

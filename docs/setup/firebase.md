@@ -18,6 +18,8 @@
 | Routes key | Cloud Functions secret `ROUTES_API_KEY` (Secret Manager). Restricted to Routes API. |
 | Places key | Android key, restricted to Places API (New). Android-app restriction (package `io.github.ethanscottwalden.colpool` + SHA-1) added by the owner once the debug SHA-1s exist (#11). Real value only in uncommitted `local.properties`. |
 
+**Owner decision 2026-12-09 (#51): budget alerts only.** No per-day quota caps on Places API (New) or Routes API; the two budgets above and the restricted keys are the whole spending control. The code-level checks that keep Maps calls to autocomplete and review-time routes are in [ADR 0020](../adr/0020-performance-check.md).
+
 Budgets **alert**; they don't stop spending. Usage must stay within free allowances by design (RC-28): routes are computed only at review, Places uses session tokens, keys are restricted.
 
 ## 2. Console steps
