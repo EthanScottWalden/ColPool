@@ -408,6 +408,7 @@
     <string name="search_ranking_line">From your starting address · Nearest first</string>
     <string name="search_no_address">Add your starting address to see distances</string>
     <string name="search_pick_days">Pick the days you need a ride.</string>
+    <string name="details_host_loading">Loading host details…</string>
     <string name="search_loading">Finding series…</string>
     <string name="search_load_failed">Couldn’t load series. Check your connection and try again.</string>
     <string name="search_retry">Try again</string>
@@ -423,6 +424,7 @@
     </plurals>
     <string name="search_distance">%1$s mi away (straight line)</string>
     <string name="search_hosted_by">Hosted by %1$s</string>
+    <string name="search_host_loading">Loading host details…</string>
     <string name="search_host_unknown">Host’s name unavailable</string>
     <string name="search_day_open">open</string>
     <string name="search_day_full">full</string>

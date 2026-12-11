@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,9 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +32,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -78,6 +81,7 @@ object SearchTags {
     fun major(id: String) = "search_pref_major_$id"
     fun year(id: String) = "search_pref_year_$id"
     fun day(w: SeriesWeekday) = "search_day_${w.id}"
+    fun hostLine(id: String) = "search_host_$id"
     fun card(id: String) = "search_card_$id"
 }
 
@@ -121,55 +125,67 @@ fun SearchContent(state: SearchUiState, actions: SearchActions, modifier: Modifi
         Column(Modifier.fillMaxSize()) {
             Header(stringResource(R.string.search_title))
             if (state.requestSent) SentBanner(actions.onDismissSent)
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(stringResource(R.string.search_days_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SeriesWeekday.entries.forEach { w ->
-                        val name = stringResource(w.fullName)
-                        val cd = stringResource(R.string.search_picked_cd, name)
-                        val picked = w in state.picked
-                        SearchDayChip(
-                            selected = picked, onClick = { actions.onToggleDay(w) }, title = stringResource(w.shortName),
-                            modifier = Modifier.weight(1f).testTag(SearchTags.day(w)).semantics { contentDescription = if (picked) cd else name },
-                        )
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                item {
+                    Text(stringResource(R.string.search_days_label), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SeriesWeekday.entries.forEach { w ->
+                            val name = stringResource(w.fullName)
+                            val cd = stringResource(R.string.search_picked_cd, name)
+                            val picked = w in state.picked
+                            SearchDayChip(
+                                selected = picked, onClick = { actions.onToggleDay(w) }, title = stringResource(w.shortName),
+                                modifier = Modifier.weight(1f).testTag(SearchTags.day(w)).semantics { contentDescription = if (picked) cd else name },
+                            )
+                        }
                     }
                 }
-                PreferencesRow(state, actions)
-                Body(state, actions)
+                item { PreferencesRow(state, actions) }
+                body(state, actions)
             }
         }
     }
 }
 
-@Composable
-private fun Body(state: SearchUiState, actions: SearchActions) {
-    val res = LocalContext.current.resources
+/** The part of the scroll area under the preferences row. Only the cards on screen are composed (#265). */
+private fun LazyListScope.body(state: SearchUiState, actions: SearchActions) {
     when (state.load) {
-        SearchLoad.Idle -> Text(stringResource(R.string.search_pick_days), Modifier.testTag(SearchTags.Pick), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SearchLoad.Loading -> Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-            CircularProgressIndicator()
-            Text(stringResource(R.string.search_loading), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+        SearchLoad.Idle -> item { Text(stringResource(R.string.search_pick_days), Modifier.testTag(SearchTags.Pick), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        SearchLoad.Loading -> item {
+            Row(Modifier.fillMaxWidth().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator()
+                Text(stringResource(R.string.search_loading), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyMedium)
+            }
         }
-        SearchLoad.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.search_load_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = actions.onRetry, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(SearchTags.Retry)) { Text(stringResource(R.string.search_retry)) }
+        SearchLoad.Failed -> item {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.search_load_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
+                Button(onClick = actions.onRetry, modifier = Modifier.sizeIn(minHeight = 48.dp).testTag(SearchTags.Retry)) { Text(stringResource(R.string.search_retry)) }
+            }
         }
         SearchLoad.Loaded -> {
-            if (state.hasStart) {
-                Text(stringResource(R.string.search_ranking_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            } else {
-                Text(stringResource(R.string.search_no_address), Modifier.testTag(SearchTags.NoAddress), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+            item {
+                if (state.hasStart) {
+                    Text(stringResource(R.string.search_ranking_line), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(stringResource(R.string.search_no_address), Modifier.testTag(SearchTags.NoAddress), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                }
             }
             if (state.results.isEmpty()) {
-                Text(stringResource(R.string.search_empty), Modifier.testTag(SearchTags.Empty).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                item { Text(stringResource(R.string.search_empty), Modifier.testTag(SearchTags.Empty).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             } else {
-                Text(
-                    SearchText.count(res, state.results.size, state.hasStart), Modifier.testTag(SearchTags.Count).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
-                )
-                state.results.forEach { ResultCard(it, state, actions.onOpen) }
+                item {
+                    val res = LocalContext.current.resources
+                    Text(
+                        SearchText.count(res, state.results.size, state.hasStart), Modifier.testTag(SearchTags.Count).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    )
+                }
+                items(state.results, key = { it.series.id }) { ResultCard(it, state, actions.onOpen) }
             }
-            Text(stringResource(R.string.search_footnote), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            item { Text(stringResource(R.string.search_footnote), Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center) }
         }
     }
 }
@@ -179,7 +195,8 @@ private fun Body(state: SearchUiState, actions: SearchActions) {
 private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -> Unit) {
     val res = LocalContext.current.resources
     val s = r.series
-    val host = SearchText.host(res, state.hostFullName(s.hostId))
+    val pending = state.isHostPending(s.hostId)
+    val host = if (pending) stringResource(R.string.search_host_loading) else SearchText.host(res, state.hostFullName(s.hostId))
     val distance = r.distanceTenths?.let { SearchText.distance(res, it) }
     val times = SearchRules.times(s, r.firstOpen)?.let { SearchText.times(res, r.firstOpen, it) }
     val dates = HostingText.dateRange(s.startDate, s.endDate, state.currentYear)
@@ -192,7 +209,7 @@ private fun ResultCard(r: SearchResult, state: SearchUiState, onOpen: (String) -
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Column {
-                Text(host, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(host, Modifier.testTag(SearchTags.hostLine(s.id)), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontWeight = if (pending) FontWeight.Normal else FontWeight.Bold, color = if (pending) MaterialTheme.colorScheme.onSurfaceVariant else Color.Unspecified)
                 if (subtitle != null) Text(subtitle, Modifier.testTag(SearchTags.subtitle(s.id)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (distance != null || match != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
