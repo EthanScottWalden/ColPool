@@ -29,7 +29,7 @@ These screenshots come from the interactive UI/UX prototype (SDD §6.2, https://
 | `14-requester-profile.png` | Requester / Rider Profile | |
 | `15-cancel-series-sheet.png` | Hosted Series Details — cancel series confirmation | |
 | `16-add-stop-sheet.png` | Create Series — add-stop sheet | Minutes at stop and stop warning. |
-| `17-create-series.png` | Create Series | Copy-schedule button hidden (prototype-only). |
+| `17-create-series.png` | Create Series | Copy-schedule button hidden in the image; it is in scope per #200 (see above). |
 | `18-review-calculated-route.png` | Review Calculated Route | Miles and minutes are sample values. |
 | `19-post-confirmation-sheet.png` | Review Calculated Route — post confirmation | |
 | `20-riding-list.png` | Riding | |
