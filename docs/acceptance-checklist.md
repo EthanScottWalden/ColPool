@@ -4,7 +4,7 @@ Maps every pass/fail sentence in [SPEC.md §3](../SPEC.md#3-user-stories--accept
 
 ## Summary
 
-**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 91 Pass (automated), 9 Needs device check, 0 Gap, 0 failing tests.
+**Totals (100 rows: 97 SPEC pass/fail sentences across US-01 to US-17, plus 3 added performance and Routes checks, 04.3, 09.7 and 15.2):** 91 Pass (automated), 2 Pass (owner measured), 7 Needs device check, 0 Gap, 0 failing tests.
 
 **Run:** 2026-12-08 on branch `feature/48-acceptance-checklist`, base commit `3afa045` (docs-only changes on top), WSL2 sandbox.
 
@@ -16,7 +16,7 @@ Maps every pass/fail sentence in [SPEC.md §3](../SPEC.md#3-user-stories--accept
 
 Not run here: `npm run test:e2e` (blocked in the agent sandbox), device checks, and anything that calls real Google services.
 
-**Needs device check (owner):** 01.3 real sign-in against Auth; 02.2 and 03.2 real Places autocomplete; 03.6 the public-places note text (screenshots only, no text assertion); 04.3 real Routes results; 09.7 search under 3 seconds; 15.2 notification within 10 seconds; 17.3 CSV opens in Excel; 17.9 Android share sheet.
+**Needs device check (owner):** 01.3 real sign-in against Auth; 02.2 and 03.2 real Places autocomplete; 03.6 the public-places note text (screenshots only, no text assertion); 04.3 real Routes results; 17.3 CSV opens in Excel; 17.9 Android share sheet.
 
 **Gaps (proposed defect Issues, linked to #53):**
 
@@ -30,6 +30,7 @@ Known-limitations list: [known-limitations.md](known-limitations.md).
 Result values:
 
 - **Pass (automated)**: an automated test or screenshot test covers the sentence, and it passed in the run above.
+- **Pass (owner measured)**: the owner measured it on the emulators and it met the target; the numbers are in the linked ADR.
 - **Needs device check**: only a manual check on a device or the emulators can show it (real Google services, Android share sheet, Excel, timing on a phone). The owner does these during the staging review.
 - **Gap**: no test covers the sentence, or it can't be checked as written. Each gap is listed in the summary with a proposed defect title.
 
@@ -139,7 +140,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | 09.4 | Results never include the rider's own series or series already requested | A:search/SearchRulesTest ownAndAlreadyRequestedSeriesAreLeftOut; A:search/SearchViewModelTest excludesOwnAndRequested; A:search/ConflictRulesTest theStudentsOwnSeriesIsAlwaysHidden | Pass (automated) |
 | 09.5 | Results never include cancelled series or series whose end date has passed | Ended: covered through trips left (A:search/SearchRulesTest aSeriesWhoseOnlyOpenDayHasNoTripsLeftIsExcluded) and F:functions/endSeries.test.ts. Cancelled and ended status: F:rules/series-list-queries.test.ts "search returns only the active series, not the cancelled or the ended one" runs the `FirebaseSearchBackend` query against the emulator. | Pass (automated) |
 | 09.6 | The rider can open any result to see its full schedule and the host's profile | A:details/DetailsViewModelTest openShowsTheSeriesAndLoadsTheProfileAndLabels, unreadableProfileKeepsTheHintName; A:details/DetailsScreenTest; A:details/DetailsRulesTest hostFieldsShowOnlyFilledInFieldsInOrder; F:rules/profiles-read.test.ts "case 1: any student can read an active host's profile"; S:series_details | Pass (automated) |
-| 09.7 | Search is fast and never calls a mapping service (RC-26, RC-28, not a US sentence but part of the search check) | No Maps call in `FirebaseSearchBackend` (Firestore only); the 3-second target needs measuring | Needs device check |
+| 09.7 | Search is fast and never calls a mapping service (RC-26, RC-28, not a US sentence but part of the search check) | No Maps call in `FirebaseSearchBackend` (Firestore only); 60 of 60 searches under 3 s, p95 1.42 s, after the #265 fix (owner's run 2026-12-11, [ADR 0020](adr/0020-performance-check.md) §4) | Pass (owner measured) |
 
 ## US-10 – Preference Match
 
@@ -192,7 +193,7 @@ Seat, request and time rules are tested on the Firestore emulator with a fixed c
 | # | Pass/fail sentence | Evidence | Result |
 |---|---|---|---|
 | 15.1 | A banner appears at the top of the screen and disappears automatically after a short time | A:notifications/NotificationsScreenTest bannerShowsTheServersTextOverTheScreenAndClosesAfterAFewSeconds, closeButtonDismissesAndTheNextOneShows, tappingTheBannerOpensTheNotificationsTab, noBannerWhileTheNotificationsTabIsOpen; A:notifications/NotificationsViewModelTest aNewNotificationShowsOnceAsABanner, severalAtOnceShowOneAtATimeNewestFirst; S:notification_banner | Pass (automated) |
-| 15.2 | Banner reaches a user with the app open within 10 seconds (RC-27, not a US sentence but its performance target) | Firestore listener timing can't be measured in unit tests | Needs device check |
+| 15.2 | Banner reaches a user with the app open within 10 seconds (RC-27, not a US sentence but its performance target) | 60 of 60 notifications under 10 s, p95 2.19 s (owner's run 2026-12-11, [ADR 0020](adr/0020-performance-check.md) §4) | Pass (owner measured) |
 | 15.3 | New request on one of the user's series (host) | F:functions/sendRequest.test.ts "creates the request, pending entries, both profile grants and one host notification"; F:functions/notifications.test.ts "renders exact text per event" | Pass (automated) |
 | 15.4 | A weekday of the user's request is accepted, declined, or automatically declined because it filled up or because of a schedule conflict (rider); each weekday decision sends its own notification, even when the host decides several weekdays at once | F:functions/decideRequestDay.test.ts "takes one seat... tells only the rider", "taking the last seat auto-declines...", "auto-declines the rider's conflicting pending weekdays in other series, one notification each"; A:hosting/HostBulkTest acceptAllCallsEachPendingDayMondayFirstOnce, declineAllCallsDecline (one call per weekday) | Pass (automated) |
 | 15.5 | The host removes the user from a weekday (rider) | F:functions/exitSeat.test.ts removeRiderDay "removes one weekday: ... tells only the rider" | Pass (automated) |
