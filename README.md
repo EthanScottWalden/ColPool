@@ -1,5 +1,7 @@
 # ColPool
 
+**This app was created for the AI-Driven Software Development course at CBU.**
+
 ColPool is a native Android app for California Baptist University commuters. Students host and join recurring round-trip carpools to campus, called **ride series**. Riders search for series near their starting address and request the weekdays they want, and hosts accept or decline each weekday. The university can export a CSV of *scheduled* trips.
 
 Core rule: **the client reads, the backend writes.** Seats, requests, consent, permissions and notifications change only through Cloud Functions, and Security Rules enforce that.
