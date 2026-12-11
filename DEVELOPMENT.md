@@ -165,14 +165,10 @@ Diff: <files> files, +<added>/-<removed>. Must read ≈ <lines> lines.
 1. `path/File.kt`
    - Lines: L40–95 (<what changed and the risk>)
    - Check: <the one question to answer>
-
-### Skip
-- `android/app/src/test/screenshots/*.png`
-- `path/Screen.kt`
 ```
 
 - **Must read, always:** `firestore.rules` and Rules tests; auth, consent and institution claim; private data (starting address, email), logs, export; anything under a `contract` Issue or its ADR; seat, request and trip-counting paths and callables; `.github/` and `.claude/` (guardrails, hooks, agents); `SPEC.md`, `INTENT.md`, `docs/POLICY.md`, `CLAUDE.md`; any verifier finding that was fixed or accepted. Plus anything else where a mistake would hurt users or data.
-- **Skip:** everything else. List file names only: no line numbers, reasons or Issue links. Collapse files with globs where you can (e.g. `android/app/src/test/screenshots/*.png`, `docs/agentic-retrospectives/*.md`). There is no Skim tier (owner decision 2026-12-09).
+- **Nothing else is listed.** The map has only Must read: the owner skims any other code and skips images, so there is no Skip or Skim section (owner decision 2026-12-10, replacing the 2026-12-09 two-tier format). Line ranges point only at the lines worth reading, such as a new test's assertions rather than its setup. List a whole file only when every line matters (owner decision 2026-12-10).
 - Each Must read entry is laid out as the file name, then a sub-bullet with the lines, then a sub-bullet with what to check (owner request 2026-12-08). Each entry names one concrete question to answer. Group a long run of similar files as one entry. Order Must read by risk, highest first.
 
 ### Dependencies
