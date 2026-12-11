@@ -30,6 +30,8 @@ class FakeSearchBackend : SearchBackend {
     val searches = mutableListOf<List<String>>()
     var requestLists = 0
     val nameReads = mutableListOf<String>()
+    /** A host listed here is not answered until its gate is completed. */
+    val hostGates = mutableMapOf<String, kotlinx.coroutines.CompletableDeferred<Unit>>()
 
     override fun currentUid() = uid
     override suspend fun searchSeries(weekdayIds: List<String>): List<HostedSeries> {
@@ -43,6 +45,7 @@ class FakeSearchBackend : SearchBackend {
     override suspend fun loadRequestedSeriesIds(): Set<String> { requestLists++; return requested }
     override suspend fun loadHostFields(hostId: String): HostMatchFields? {
         nameReads += hostId
+        hostGates[hostId]?.await()
         val f = matchFields[hostId]
         val name = if (hostId in names) names[hostId] else f?.firstName
         return if (f == null && name == null) null else (f ?: HostMatchFields(name)).copy(firstName = name)

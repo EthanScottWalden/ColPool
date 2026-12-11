@@ -159,7 +159,7 @@ private fun Body(state: DetailsUiState, s: HostedSeries, actions: DetailsActions
 @Composable
 private fun Summary(state: DetailsUiState, s: HostedSeries) {
     val res = LocalContext.current.resources
-    val name = state.profile?.let { "${it.firstName} ${it.lastName}" } ?: state.firstNameHint ?: stringResource(R.string.details_host_unknown)
+    val name = state.profile?.let { "${it.firstName} ${it.lastName}" } ?: state.firstNameHint ?: stringResource(if (state.profileLoaded) R.string.details_host_unknown else R.string.details_host_loading)
     Surface(Modifier.fillMaxWidth().testTag(DetailsTags.Summary), color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
@@ -211,7 +211,7 @@ private fun dayText(st: DayState, open: Int): String = when (st) {
 private fun HostCard(state: DetailsUiState) {
     val p = state.profile
     val fields = p?.let { DetailsRules.hostFields(it, state.options, state.prefs) }.orEmpty()
-    val name = p?.let { "${it.firstName} ${it.lastName}" } ?: state.firstNameHint ?: stringResource(R.string.details_host_unknown)
+    val name = p?.let { "${it.firstName} ${it.lastName}" } ?: state.firstNameHint ?: stringResource(if (state.profileLoaded) R.string.details_host_unknown else R.string.details_host_loading)
     val initials = if (p != null) PersonText.initials(p.firstName, p.lastName) else PersonText.initials(state.firstNameHint, null)
     ProfileCard(name, fields, Modifier.testTag(DetailsTags.HostCard), initials = initials, subtitle = p?.let { DetailsRules.subtitle(it, state.options) })
 }

@@ -48,6 +48,19 @@ class SearchScreenshotTest {
         SearchContent(state(picked, listOf(SearchTestData.far(), SearchTestData.mid(), SearchTestData.near(), SearchTestData.last())), SearchActions())
     }
 
+    @Config(sdk = [36], qualifiers = "w360dp-h1100dp-xxhdpi", application = Application::class)
+    @Test fun hostsPending() = shoot("search_results_hosts_pending") {
+        val picked = setOf(SeriesWeekday.Mon)
+        val base = state(picked, listOf(SearchTestData.near(), SearchTestData.last()))
+        SearchContent(
+            base.copy(
+                pendingHosts = setOf("hostA"), hostNames = base.hostNames - "hostA", hostFields = base.hostFields - "hostA",
+                prefs = MatchPreferences(major = "nursing"),
+            ),
+            SearchActions(),
+        )
+    }
+
     @Test fun requestSentBanner() = shoot("search_request_sent_banner") {
         SearchContent(state(setOf(SeriesWeekday.Mon), listOf(SearchTestData.near())).copy(requestSent = true), SearchActions())
     }

@@ -172,4 +172,16 @@ class SearchScreenTest {
     private fun androidx.compose.ui.test.junit4.ComposeContentTestRule.onAllNodesWithTextCount(text: String, n: Int) {
         assertEquals(n, onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().size)
     }
+
+    @Test fun aPendingHostShowsTheLoadingLineAndNoBadgeOrUnknownHostText() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        backend.hostGates["hostD"] = gate
+        show(SearchViewModel(backend, SearchTestData.CLOCK, firstResultCount = 1))
+        composeRule.onNodeWithTag(SearchTags.day(SeriesWeekday.Mon)).performClick()
+        composeRule.onNodeWithTag(SearchTags.hostLine("last"), useUnmergedTree = true).assert(hasText("Loading host details…"))
+        composeRule.onNodeWithTag(SearchTags.hostLine("near"), useUnmergedTree = true).assert(hasText("Hosted by Ava"))
+        composeRule.onNodeWithText("Host’s name unavailable").assertDoesNotExist()
+        gate.complete(Unit)
+        composeRule.onNodeWithTag(SearchTags.hostLine("last"), useUnmergedTree = true).assert(hasText("Hosted by Maya"))
+    }
 }

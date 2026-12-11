@@ -59,6 +59,55 @@ class SearchViewModelTest {
         assertEquals(listOf("mid", "far"), vm.state.value.results.map { it.series.id })
     }
 
+    private fun vmFirst(n: Int) = SearchViewModel(backend, SearchTestData.CLOCK, firstResultCount = n)
+
+    @Test fun onlyTheFirstResultsHostsAreReadBeforeLoadedAndTheRestMergeAfter() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        backend.hostGates["hostD"] = gate
+        val vm = vmFirst(1)
+        vm.toggle(Mon)
+        val s = vm.state.value
+        assertEquals(SearchLoad.Loaded, s.load)
+        assertEquals(listOf("near", "last"), s.results.map { it.series.id })
+        assertEquals("Ava", s.hostNames["hostA"])
+        assertEquals(setOf("hostD"), s.pendingHosts)
+        assertTrue(s.isHostPending("hostD"))
+        assertNull(s.hostFullName("hostD"))
+        gate.complete(Unit)
+        val after = vm.state.value
+        assertEquals(emptySet<String>(), after.pendingHosts)
+        assertEquals("Maya", after.hostNames["hostD"])
+        assertEquals(listOf("near", "last"), after.results.map { it.series.id })
+    }
+
+    @Test fun pendingIsNotUnreadable() {
+        backend.names = backend.names + ("hostD" to null)
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        backend.hostGates["hostD"] = gate
+        val vm = vmFirst(1)
+        vm.toggle(Mon)
+        assertTrue(vm.state.value.isHostPending("hostD"))
+        assertTrue("hostD" !in vm.state.value.hostNames)
+        gate.complete(Unit)
+        val s = vm.state.value
+        assertTrue(!s.isHostPending("hostD"))
+        assertTrue("unreadable keeps a null entry", s.hostNames.containsKey("hostD"))
+        assertNull(s.hostNames["hostD"])
+    }
+
+    @Test fun aSupersededRunDoesNotMergeItsLateHosts() {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        backend.hostGates["hostD"] = gate
+        val vm = vmFirst(1)
+        vm.toggle(Mon)
+        assertTrue(vm.state.value.isHostPending("hostD"))
+        vm.toggle(Mon) // clears the days: that run is over
+        gate.complete(Unit)
+        assertEquals(SearchLoad.Idle, vm.state.value.load)
+        assertTrue("hostD" !in vm.state.value.hostNames)
+        assertTrue(vm.state.value.pendingHosts.isEmpty())
+    }
+
     @Test fun unpickingEverythingGoesBackToThePrompt() {
         val vm = vm()
         vm.toggle(Mon)
