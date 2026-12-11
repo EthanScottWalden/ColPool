@@ -1,6 +1,6 @@
 # ADR 0020: Performance check (search, notifications) and Maps usage check
 
-- **Status:** Tooling accepted for #50 and #51 (lead plan 2026-12-10, owner decision 2026-12-09 on budget alerts). **Results: pending the owner's run.** No cell below is a measurement until the owner fills it in.
+- **Status:** Tooling accepted for #50 and #51 (lead plan 2026-12-10, owner decision 2026-12-09 on budget alerts). **Results: recorded from the owner's run of 2026-12-11.** Search failed first, was fixed in #265 and passed the re-run; notifications passed. Checks the owner didn't report are marked as such.
 - **Issues:** #50 (TMP-48, RC-26, RC-27), #51 (TMP-49, RC-28, RISK-08). Checklist rows 09.7 and 15.2 ([acceptance-checklist.md](../acceptance-checklist.md)).
 - **Scope:** debug-only timing hooks, three developer scripts, two static boundary tests, docs. No change to a contract, Security Rules, a data shape or a function's result. No new dependency.
 
@@ -52,7 +52,7 @@ Owner run of 2026-12-11, following [DEVELOPMENT.md](../../DEVELOPMENT.md) §2 "P
 
 | Field | Value |
 |---|---|
-| Date and branch / commit | 2026-12-11, `dev` at 3eaae0f (first search run and notifications) |
+| Date and branch / commit | 2026-12-11. First search run and notifications: `dev` before #265. Search re-run: `dev` after #265 merged (9343a07) |
 | Host machine (CPU, RAM, OS) | Intel Core i3-1215U (6 cores, 8 threads), 32 GB DDR4 (about 24 GB in use during the run), Windows with WSL2 |
 | Android emulator (AVD name, API level, RAM, network profile) | `XL_Pixel_9_Pro_XL_API_36`, API 36, `sdk_gphone64_x86_64`, about 15.5 GB, default network |
 | Dataset (output of `seed-perf.ts`) | Perf seed (scale 1): 1000 students (1000 created), 200 active series, 50 cancelled and 50 ended this run, 720 requests sent this run, dev.student has 103 notifications. Spare riders for perf-notify: perf.0900 to perf.0999. |
@@ -61,7 +61,7 @@ Owner run of 2026-12-11, following [DEVELOPMENT.md](../../DEVELOPMENT.md) §2 "P
 | Measure | n | p50 | p95 | max | Share under limit | Verdict |
 |---|---|---|---|---|---|---|
 | Search, chip tap to first frame (limit 3 s), first run | 60 | 3.41 s | 5.42 s | 7.41 s | 31.7% (19 of 60) | **Fails**; defect #265 |
-| Search, re-run after #265 | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ | _pending_ |
+| Search, re-run after #265 | 60 | 1.10 s | 1.42 s | 2.22 s | 100% (60 of 60) | Pass |
 | Notification, event to banner (limit 10 s) | 60 | 1.70 s | 2.19 s | 3.29 s | 100% (60 of 60) | Pass |
 | of which createdAt to banner | 60 | 0.17 s | 0.27 s | 1.79 s | 100% | n/a |
 | of which event to createdAt | 60 | 1.50 s | 1.73 s | 2.08 s | 100% | n/a |
@@ -92,20 +92,22 @@ Observed (owner fills in):
 
 | Step | Autocomplete | fetchPlace | Routes calls | Notes |
 |---|---|---|---|---|
-| Sign in and browse | _pending_ | _pending_ | _pending_ | |
-| Pickup address | _pending_ | _pending_ | _pending_ | |
-| Stop address | _pending_ | _pending_ | _pending_ | |
-| Review | _pending_ | _pending_ | _pending_ | |
-| Review again | _pending_ | _pending_ | _pending_ | |
-| Post | _pending_ | _pending_ | _pending_ | |
-| Export | _pending_ | _pending_ | _pending_ | |
+| Sign in and browse | 0 in the search runs | 0 in the search runs | not reported | The first 60-tap search log has no `maps` lines. Opening a series, Notifications and Profile were not reported separately; `MapsBoundaryTest` covers them |
+| Pickup address | 1 (n=3) | 1 (n=1) | 0 | The counter runs per app process; the log was cleared after n=2 |
+| Stop address | 1 (n=4) | 1 (n=2) | 0 | One stop |
+| Review | 0 | 0 | 3 | Not the 2 expected above: the stop was added after the days were copied, so one day had a different route to campus |
+| Review again | 0 | 0 | 3 | One more `route-preview complete` line. The terminal also showed an earlier `routePreview` run with no `complete` line; its cause wasn't established |
+| Post | 0 | 0 | 0 | No new `route-preview` line |
+| Export | not reported | not reported | not reported | Covered by `mapsBoundary.test.ts` and `MapsBoundaryTest` |
 
 **Owner console checklist** (Google Cloud console, project `colpool`; every item is read-only, change nothing):
 
 | Check | Where | Expect | Result |
 |---|---|---|---|
-| Maps usage by API method | *Google Maps Platform* → *Metrics*, last 30 days, group by API method | Only Places API (New) autocomplete and place details, and Routes `computeRoutes`; no Directions, Geocoding, Maps SDK or Distance Matrix | _pending_ |
-| Enabled APIs | *APIs & Services* → *Enabled APIs* | Places API (New) and Routes API as the only Maps Platform APIs | _pending_ |
-| Budgets | *Billing* → *Budgets & alerts* | $10 project and $5 Maps (Places API (New) and Google Maps Platform - Routes) budgets, thresholds 50%, 90%, 100%, email to billing admins | _pending_ |
-| Cost by SKU | *Billing* → *Reports*, group by SKU, project `colpool` | Only Places autocomplete and details and Routes SKUs, inside the free allowances | _pending_ |
-| Quota caps | *APIs & Services* → *Quotas* | None set by us (owner decision 2026-12-09) | _pending_ |
+| Maps usage by API method | *Google Maps Platform* → *Metrics*, last 30 days, group by API method | Only Places API (New) autocomplete and place details, and Routes `computeRoutes`; no Directions, Geocoding, Maps SDK or Distance Matrix | Places API (New) 148 requests and Routes API 10 requests in 30 days; no other Maps API had traffic (per API, not per method) |
+| Enabled APIs | *APIs & Services* → *Enabled APIs* | Places API (New) and Routes API as the only Maps Platform APIs | As expected: Places API (New) and Routes API are the only Maps Platform APIs in the list |
+| Budgets | *Billing* → *Budgets & alerts* | $10 project and $5 Maps (Places API (New) and Google Maps Platform - Routes) budgets, thresholds 50%, 90%, 100%, email to billing admins | Owner confirms the budgets are there |
+| Cost by SKU | *Billing* → *Reports*, group by SKU, project `colpool` | Only Places autocomplete and details and Routes SKUs, inside the free allowances | Not reported |
+| Quota caps | *APIs & Services* → *Quotas* | None set by us (owner decision 2026-12-09) | Not reported |
+
+**Address search outage during the run.** Address search failed on one Windows account's emulator while it worked on another account, and worked again after a cold boot. That points to that emulator's network, though the exact error was never captured (the app shows no detail). The Maps Platform console also shows a billing-account warning. Places answered normally while the warning was showing, and its cause is still unknown.
