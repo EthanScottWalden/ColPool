@@ -51,12 +51,17 @@ data class SearchUiState(
     val hostFields: Map<String, HostMatchFields?> = emptyMap(),
     /** Counts the searches started by a weekday-chip tap (#50 timing). Never shown; 0 until the first one. */
     val runSeq: Int = 0,
+    /** Hosts of shown results whose profile is still being read (#265). Pending is not unreadable: no name, no badge, no "unavailable" line yet. */
+    val pendingHosts: Set<String> = emptySet(),
 ) {
-    /** The match percentage for one host, or null when no preference is chosen. */
-    fun matchPercent(hostId: String): Int? = MatchRules.percent(prefs, hostFields[hostId])
+    /** The match percentage for one host, or null when no preference is chosen or the host is still pending. */
+    fun matchPercent(hostId: String): Int? = if (hostId in pendingHosts) null else MatchRules.percent(prefs, hostFields[hostId])
+
+    fun isHostPending(hostId: String): Boolean = hostId in pendingHosts
 
     /** The host's "<first> <last>" as Series Details shows it; first name only when the last name isn't there; null when the host isn't readable. */
     fun hostFullName(hostId: String): String? {
+        if (hostId in pendingHosts) return null
         val first = hostNames[hostId] ?: return null
         val last = hostFields[hostId]?.lastName
         return if (last.isNullOrBlank()) first else "$first $last"
@@ -64,6 +69,7 @@ data class SearchUiState(
 
     /** "Year · Major" for a result card, from the host's option ids and the loaded lists; null when neither is set or the lists aren't loaded. Never age or gender (RC-20). */
     fun hostSubtitle(hostId: String): String? {
+        if (hostId in pendingHosts) return null
         val f = hostFields[hostId] ?: return null
         return PersonText.subtitle(PersonText.label(options.years, f.year), PersonText.label(options.majors, f.major))
     }
@@ -78,6 +84,8 @@ class SearchViewModel(
     private val store: PreferenceStore = InMemoryPreferenceStore(),
     private val perf: PerfTrace = Perf.trace,
     private val nanoTime: () -> Long = System::nanoTime,
+    /** How many top results have their hosts read before the list shows (tests use a smaller number). */
+    private val firstResultCount: Int = FIRST_HOSTS_OF,
 ) : ViewModel() {
     private val _state = MutableStateFlow(SearchUiState(currentYear = HostingText.yearOf(clock)))
     val state: StateFlow<SearchUiState> = _state.asStateFlow()
@@ -91,13 +99,17 @@ class SearchViewModel(
     private var timedStartNanos = 0L
     private var timedPending = false
 
+    // Bumped by every run and by reset(): a run that is no longer the latest must not merge its late host reads (#265).
+    private var runId = 0
+
     fun toggle(w: SeriesWeekday) {
         syncPrefs()
         val picked = _state.value.picked.let { if (w in it) it - w else it + w }
         _state.update { it.copy(picked = picked, requestSent = false) }
         if (picked.isEmpty()) {
             job?.cancel()
-            _state.update { it.copy(load = SearchLoad.Idle, results = emptyList()) }
+            runId++
+            _state.update { it.copy(load = SearchLoad.Idle, results = emptyList(), pendingHosts = emptySet()) }
         } else {
             timedSeq = _state.value.runSeq + 1
             timedStartNanos = nanoTime()
@@ -202,6 +214,7 @@ class SearchViewModel(
     fun reset() {
         job?.cancel()
         job = null
+        runId++
         timedPending = false
         optionsJob?.cancel()
         optionsJob = null
@@ -215,10 +228,12 @@ class SearchViewModel(
         // Host profiles are re-read on every search so a host's edits show up in the match right away; the map still
         // keeps this run's successful reads so one search never fetches the same host twice.
         hostCache.clear()
+        val myRun = ++runId
         val picked = _state.value.picked
         if (showLoading) _state.update { it.copy(load = SearchLoad.Loading) }
         job = viewModelScope.launch {
             try {
+                val t0 = nanoTime()
                 val ids = SeriesWeekday.entries.filter { it in picked }.map { it.id }
                 val (series, start, requested, commitments) = coroutineScope {
                     val s = async { backend.searchSeries(ids) }
@@ -228,25 +243,65 @@ class SearchViewModel(
                     val c = async { try { backend.loadCommitments() } catch (e: CancellationException) { throw e } catch (e: Exception) { emptyList() } }
                     Quad(s.await(), p.await(), r.await(), c.await())
                 }
+                val t1 = nanoTime()
                 val results = SearchRules.rank(series, picked, clock.instant(), backend.currentUid(), requested, start, commitments)
-                val missing = results.map { it.series.hostId }.distinct().filter { it !in hostCache }
-                coroutineScope { missing.map { h -> async { backend.loadHostFields(h)?.let { f -> hostCache[h] = f } } }.awaitAll() }
+                val t2 = nanoTime()
+                // Only the first screen's hosts are read before the list shows; the rest follow in the same job (#265). Order never uses host fields (RC-20).
+                val allHosts = results.map { it.series.hostId }.distinct()
+                val firstHosts = results.take(firstResultCount).map { it.series.hostId }.distinct()
+                readHosts(firstHosts)
+                val t3 = nanoTime()
+                if (myRun != runId) return@launch
+                if (timedPending && _state.value.runSeq == timedSeq) {
+                    perf.event(
+                        "search phases", null, "run" to timedSeq.toLong(), "readsMs" to (t1 - t0) / 1_000_000,
+                        "rankMs" to (t2 - t1) / 1_000_000, "hostsMs" to (t3 - t2) / 1_000_000, "hosts" to firstHosts.size.toLong(),
+                    )
+                }
+                val rest = allHosts - firstHosts.toSet()
                 _state.update {
+                    // A refresh keeps what the old list already knew about a host until the new read arrives, so names don't blink back to "loading".
+                    val pending = rest.filter { h -> h !in it.hostNames }.toSet()
+                    val known = allHosts.filter { h -> h !in pending }
                     it.copy(
                         load = SearchLoad.Loaded, results = results, hasStart = start != null,
-                        hostNames = results.associate { r -> r.series.hostId to hostCache[r.series.hostId]?.firstName },
-                        hostFields = results.associate { r -> r.series.hostId to hostCache[r.series.hostId] },
+                        hostNames = known.associateWith { h -> if (h in firstHosts) hostCache[h]?.firstName else it.hostNames[h] },
+                        hostFields = known.associateWith { h -> if (h in firstHosts) hostCache[h] else it.hostFields[h] },
+                        pendingHosts = pending,
                         currentYear = HostingText.yearOf(clock),
                         openedSeriesId = it.openedSeriesId?.takeIf { id -> results.any { r -> r.series.id == id } },
                     )
                 }
                 // The lists give the cards' "Year · Major" line and are reused by the preferences panel. A failed read only leaves the line out.
                 if (_state.value.options.majors.isEmpty()) loadOptions(reportFailure = false)
+                for (chunk in rest.chunked(REST_CHUNK)) {
+                    readHosts(chunk)
+                    if (myRun != runId) return@launch
+                    _state.update {
+                        it.copy(
+                            hostNames = it.hostNames + chunk.associateWith { h -> hostCache[h]?.firstName },
+                            hostFields = it.hostFields + chunk.associateWith { h -> hostCache[h] },
+                            pendingHosts = it.pendingHosts - chunk.toSet(),
+                        )
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(load = SearchLoad.Failed) }
+                if (myRun == runId) _state.update { it.copy(load = SearchLoad.Failed, pendingHosts = emptySet()) }
             }
         }
+    }
+
+    /** Reads these hosts' profiles in parallel into [hostCache]; an unreadable host leaves no entry. */
+    private suspend fun readHosts(hosts: List<String>) {
+        val missing = hosts.filter { it !in hostCache }
+        coroutineScope { missing.map { h -> async { backend.loadHostFields(h)?.let { f -> hostCache[h] = f } } }.awaitAll() }
+    }
+
+    companion object {
+        /** Results whose hosts are read before the list shows: about one screen of cards. */
+        const val FIRST_HOSTS_OF = 8
+        private const val REST_CHUNK = 20
     }
 }
