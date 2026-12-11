@@ -79,7 +79,7 @@ export function createPostSeriesHandler(deps: PostSeriesDeps = {}) {
         return { seriesId: draftId, alreadyPosted: true };
       }
       if (draft.status !== "reviewed") {
-        logger.error("post-series: inconsistent draft state", { uid, status: draft.status });
+        logger.error("post-series: inconsistent draft state", { status: draft.status });
         throw internal();
       }
 
@@ -106,7 +106,7 @@ export function createPostSeriesHandler(deps: PostSeriesDeps = {}) {
         const legs = input.days[wd];
         const route = draft.route[wd];
         if (!legs || !route?.toCampus || !route.fromCampus) {
-          logger.error("post-series: draft route incomplete", { uid, weekday: wd });
+          logger.error("post-series: draft route incomplete", { weekday: wd });
           throw internal();
         }
         days[wd] = {
@@ -159,7 +159,7 @@ export function createPostSeriesHandler(deps: PostSeriesDeps = {}) {
       return { seriesId: draftId, alreadyPosted: false };
     });
 
-    logger.info("post-series complete", { uid, alreadyPosted: result.alreadyPosted });
+    logger.info("post-series complete", { alreadyPosted: result.alreadyPosted });
     return result;
   };
 }

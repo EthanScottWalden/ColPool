@@ -129,7 +129,7 @@ export function createRoutePreviewHandler(deps: RoutePreviewDeps = {}) {
     for (const s of campusSnaps) {
       const c = s.data() as { lat?: number; lng?: number } | undefined;
       if (!s.exists || typeof c?.lat !== "number" || typeof c.lng !== "number") {
-        logger.error("route-preview: campus point unreadable", { uid });
+        logger.error("route-preview: campus point unreadable", {});
         throw new HttpsError("internal", "Something went wrong. Try again.");
       }
       campus.set(s.id, { lat: c.lat, lng: c.lng });
@@ -167,7 +167,7 @@ export function createRoutePreviewHandler(deps: RoutePreviewDeps = {}) {
           outcome = await client.computeRoute(points.map((p) => p.ll));
         } catch (e) {
           const status = (e as { status?: number }).status;
-          logger.error("route-preview: Routes call failed", { uid, weekday: wd, direction: dir, status });
+          logger.error("route-preview: Routes call failed", { weekday: wd, direction: dir, status });
           if (e instanceof RoutesUnavailableError) {
             throw new HttpsError("unavailable", "Route calculation is busy. Try again.", { reason: "routes-unavailable" });
           }
@@ -220,7 +220,7 @@ export function createRoutePreviewHandler(deps: RoutePreviewDeps = {}) {
       }
     });
 
-    logger.info("route-preview complete", { uid, weekdays: input.weekdays.length, routesCalls });
+    logger.info("route-preview complete", { weekdays: input.weekdays.length, routesCalls });
     return { draftId: ref.id, inputHash, route };
   };
 }
@@ -257,7 +257,7 @@ async function attribute(
       const hop = await client.computeRoute(dir === "toCampus" ? [p.ll, cp.ll] : [cp.ll, p.ll]);
       if (!hop.ok) return p.path;
     } catch (e) {
-      logger.error("route-preview: attribution call failed", { uid, weekday: wd, direction: dir, status: (e as { status?: number }).status });
+      logger.error("route-preview: attribution call failed", { weekday: wd, direction: dir, status: (e as { status?: number }).status });
       if (e instanceof RoutesUnavailableError) {
         throw new HttpsError("unavailable", "Route calculation is busy. Try again.", { reason: "routes-unavailable" });
       }
